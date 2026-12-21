@@ -10,7 +10,7 @@
 import { writeFile, mkdir } from "node:fs/promises";
 import yaml from "js-yaml";
 
-const COMMIT = process.argv[2] || "7b2cb6a165e0f4127ecbbc0b03e168f29188d99a";
+const COMMIT = process.argv[2] || "b7b9fafe121e5d211a1d84defc6b41aebbd94455";
 const RAW = `https://raw.githubusercontent.com/miti-consortium/MITI/${COMMIT}/yaml`;
 const OUT = new URL("../public/data/miti.json", import.meta.url);
 
