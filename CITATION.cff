@@ -6,8 +6,8 @@ authors:
   - family-names: Pathare
     given-names: Suyog
     orcid: "https://orcid.org/0000-0001-8856-3796"
-version: 1.4.0
-date-released: 2026-11-24
+version: 1.5.0
+date-released: 2026-12-21
 license: MIT
 repository-code: "https://github.com/suyogpathare/panel-design-tools"
 doi: 10.5281/zenodo.24326636
@@ -25,7 +25,8 @@ abstract: >-
   imaging study, following the MITI reporting guidelines, from what the user
   enters. MITI Checker checks filled-in MITI metadata tables for empty required
   fields, values outside the MITI value lists, wrong types and channel-table
-  inconsistencies, in the browser.
+  inconsistencies, in the browser, and also checks channel tables written for
+  the HTAN Phase 2 data model.
 keywords:
   - spatial biology
   - spatial transcriptomics
@@ -36,3 +37,4 @@ keywords:
   - MITI
   - reporting guidelines
   - metadata validation
+  - HTAN

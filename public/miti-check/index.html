@@ -67,7 +67,7 @@
     <section class="mc-head">
       <div class="wrap">
         <h1>MITI Checker</h1>
-        <p>Check the metadata tables for a multiplex tissue imaging dataset before you submit them. Load a filled-in CSV or TSV and see which required fields are empty, which values are outside MITI's lists, and which values have the wrong type.</p>
+        <p>Check the metadata tables for a multiplex tissue imaging dataset before you submit them. Load a filled-in CSV or TSV and see which required fields are empty, which values are outside MITI's lists, and which values have the wrong type. It also checks channel tables written for the HTAN Phase 2 data model.</p>
       </div>
     </section>
 
@@ -75,7 +75,7 @@
       <div class="wrap">
         <details class="panel" open>
           <summary>Check files</summary>
-          <p class="note">One table per file, with a header row. The checker guesses which MITI table each file is from its column names; change it if the guess is wrong. Row numbers count the header as row 1, as in a spreadsheet. Files are read in this browser and nothing is sent anywhere.</p>
+          <p class="note">One table per file, with a header row. The checker guesses which table each file is (one of the eight MITI tables, or the HTAN2 channel table) from its column names; change it if the guess is wrong. Row numbers count the header as row 1, as in a spreadsheet. Files are read in this browser and nothing is sent anywhere.</p>
           <div class="drop" id="drop">Drop CSV or TSV files here, or
             <label class="linkbtn load">choose files<input type="file" id="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" multiple hidden></label>
           </div>
@@ -91,7 +91,7 @@
 
         <details class="panel">
           <summary>Blank templates</summary>
-          <p class="note">A CSV with every MITI column for one table, in MITI's order. Required columns come first.</p>
+          <p class="note">A CSV with every column for one table, in the specification's order. Required columns come first.</p>
           <ul class="tpl" id="tpl"></ul>
         </details>
 
@@ -105,12 +105,14 @@
             <li><b>Labels (channel table).</b> MITI lists the fluorophore, metal isotope and oligo barcode columns as required, but a channel carries one kind of label. Each channel needs one complete label: a fluorophore, or a metal element with its mass, or both barcode strands.</li>
             <li><b>Nuclear stains (channel table).</b> Rows for DAPI, Hoechst, DRAQ5, SYTO and iridium intercalators are not antibodies, so antibody name, clone and RRID are not required for them.</li>
             <li><b>Consistency (channel table).</b> Channel IDs and channel names are unique, and one RRID is not used for two different targets.</li>
+            <li><b>HTAN2 channel tables.</b> Checked against the ChannelMetadata table of the HTAN Phase 2 data model: its required columns, its list of elements for metal isotopes, its number types, and its formats for HTAN panel IDs (HTA201_1_P1) and RRIDs (RRID:AB_123456). The label, nuclear-stain and consistency checks above apply too. HTAN2 makes every label column optional, so a channel with no label is a warning there, not an error.</li>
           </ul>
           <p class="note">The checker does not open image files, so it cannot confirm that channel IDs and names match your OME-TIFF header. Check those against the file.</p>
         </details>
 
         <p class="credits">Attribute names, types, requirements and value lists come from the MITI reporting guidelines: Schapiro D, Yapp C, Sokolov A, et al. MITI minimum information guidelines for highly multiplexed tissue images. <i>Nature Methods</i> 2022;19:262–267. The specification is published at <a href="https://github.com/miti-consortium/MITI">github.com/miti-consortium/MITI</a> under the MIT License, © 2021 Laboratory of Systems Pharmacology @ Harvard; this page uses it as of <span id="ver">its current version</span>. The label and nuclear-stain rules above are this tool's reading of the guidelines, not part of them. This tool is independent and not endorsed by the MITI consortium.</p>
-        <p class="credits cite"><b>How to cite:</b> Pathare S. MITI Checker: checks metadata tables for multiplex tissue imaging against the MITI guidelines. Version 1.4, 2026. https://suyogpathare.com/miti-check/ <a href="https://doi.org/10.5281/zenodo.24326636">doi:10.5281/zenodo.24326636</a><br>Scientific design and validation by Suyog Pathare.</p>
+        <p class="credits">HTAN2 channel attributes come from the HTAN Phase 2 data model, published at <a href="https://github.com/ncihtan/htan2-data-model">github.com/ncihtan/htan2-data-model</a> under the MIT License, © 2024 Adam Taylor; this page uses it as of <span id="ver2">its current version</span>. This tool is not endorsed by HTAN.</p>
+        <p class="credits cite"><b>How to cite:</b> Pathare S. MITI Checker: checks metadata tables for multiplex tissue imaging against the MITI guidelines. Version 1.5, 2026. https://suyogpathare.com/miti-check/ <a href="https://doi.org/10.5281/zenodo.24326636">doi:10.5281/zenodo.24326636</a><br>Scientific design and validation by Suyog Pathare.</p>
       </div>
     </section>
   </main>
@@ -126,7 +128,8 @@
     function flash(msg) { $("flash").textContent = msg; clearTimeout(flash.t); flash.t = setTimeout(() => { $("flash").textContent = ""; }, 6000); }
 
     const MAX_BYTES = 20e6, MAX_ROWS = 50000;
-    let MITI = null;            // { tables: [{ id, title, attrs: [...] }] }
+    let MITI = null;            // { tables: [{ id, title, spec, attrs: [...] }] }; HTAN2's channel table is appended
+    let HTAN2 = null;
     const FILES = [];           // { name, header, rows, table }
 
     // Column names are compared without case, spaces or punctuation.
@@ -163,6 +166,7 @@
     const tableById = (id) => MITI.tables.find((t) => t.id === id);
     function guessTable(header) {
       const h = new Set(header.map(norm));
+      if (h.has("htanpanelid") && tableById("htan2-channel")) return "htan2-channel";
       let best = null, bestScore = 0;
       for (const t of MITI.tables) {
         const hit = t.attrs.filter((a) => h.has(norm(a.name))).length;
@@ -256,10 +260,18 @@
       const known = new Set(t.attrs.map((a) => norm(a.name)));
       const extra = f.header.filter((h) => h.trim() && !known.has(norm(h)));
 
-      const isChannel = t.id === "04-channel";
-      const LABEL = new Set(["fluorophore", "metalisotopeelement", "metalisotopemass", "oligobarcodeupperstrand", "oligobarcodelowerstrand"]);
+      const htan = t.id === "htan2-channel";
+      const spec = t.spec || "MITI";
+      const isChannel = t.id === "04-channel" || htan;
+      const LABEL = new Set(["fluorophore", "metalisotopeelement", "metalisotopemass", "metalisotopeelementabbreviation", "metalisotopeelementmass", "oligobarcodeupperstrand", "oligobarcodelowerstrand"]);
       const ANTIBODY_ONLY = new Set(["antibodyname", "clone", "rrididentifier"]);
-      const get = (r) => (name) => { const i = col(name); return i == null ? null : r[i]; };
+      // Look a value up by any of several column names (MITI and HTAN2 spell some differently).
+      const get = (r) => (...names) => { for (const n of names) { const i = col(n); if (i != null) return r[i]; } return null; };
+      const EL = htan ? "METAL_ISOTOPE_ELEMENT_ABBREVIATION" : "Metal isotope: Element";
+      const MS = htan ? "METAL_ISOTOPE_ELEMENT_MASS" : "Metal isotope: Mass";
+      const UP = htan ? "OLIGO_BARCODE_UPPER_STRAND" : "Oligo barcode: upper strand";
+      const LO = htan ? "OLIGO_BARCODE_LOWER_STRAND" : "Oligo barcode: lower strand";
+      const FORMAT = { HTAN_PANEL_ID: " (form: HTA201_1_P1)", RRID_IDENTIFIER: " (form: RRID:AB_123456)" };
 
       for (const a of missingReq) {
         if (isChannel && LABEL.has(norm(a.name))) continue; // judged per row below
@@ -289,22 +301,26 @@
               if (ci) add("warn", a.name, `"${v.trim()}" should be written "${ci}"`, rowNo);
               else {
                 const c = closest(v.trim(), a.values);
-                add("error", a.name, `"${v.trim()}" is not in MITI's list${c ? ` (closest: "${c}")` : ""}`, rowNo);
+                add("error", a.name, `"${v.trim()}" is not in ${spec}'s list${c ? ` (closest: "${c}")` : ""}`, rowNo);
               }
             }
             continue;
+          }
+          if (a.pattern) {
+            let re = null; try { re = new RegExp(a.pattern); } catch {}
+            if (re && !re.test(v.trim())) { add("error", a.name, `"${v.trim().slice(0, 60)}" is not in ${spec}'s required format${FORMAT[a.name] || ""}`, rowNo); continue; }
           }
           const p = typeProblem(a, v);
           if (p) add(p[0], a.name, `"${String(v).trim().slice(0, 60)}" ${p[1]}`, rowNo);
         }
         if (isChannel) {
           const has = (n) => !blank(g(n)) && !isNA(g(n));
-          const fl = has("Fluorophore"), el = has("Metal isotope: Element"), ms = has("Metal isotope: Mass");
-          const up = has("Oligo barcode: upper strand"), lo = has("Oligo barcode:  lower strand");
-          const naLabel = ["Fluorophore", "Metal isotope: Element"].some((n) => isNA(g(n)));
-          if (el !== ms) add("error", el ? "Metal isotope: Mass" : "Metal isotope: Element", "metal isotope needs both element and mass", rowNo);
-          if (up !== lo) add("error", up ? "Oligo barcode:  lower strand" : "Oligo barcode: upper strand", "oligo barcode needs both strands", rowNo);
-          if (!fl && !(el && ms) && !(up && lo) && !nuclear && !naLabel) add("error", "Label", "no label: add a fluorophore, a metal element and mass, or both barcode strands", rowNo);
+          const fl = has("Fluorophore"), el = has(EL), ms = has(MS);
+          const up = has(UP), lo = has(LO);
+          const naLabel = ["Fluorophore", EL].some((n) => isNA(g(n)));
+          if (el !== ms) add("error", el ? MS : EL, "metal isotope needs both element and mass", rowNo);
+          if (up !== lo) add("error", up ? LO : UP, "oligo barcode needs both strands", rowNo);
+          if (!fl && !(el && ms) && !(up && lo) && !nuclear && !naLabel) add(htan ? "warn" : "error", "Label", "no label: add a fluorophore, a metal element and mass, or both barcode strands", rowNo);
         }
       });
 
@@ -315,9 +331,10 @@
           f.rows.forEach((r, ri) => { const v = String(r[i] ?? "").trim(); if (!v) return; (seen.get(v) || seen.set(v, []).get(v)).push(ri + 2); });
           for (const [v, rows] of seen) if (rows.length > 1) add("error", name, `${label} "${v}" appears more than once`, rows);
         };
-        dup("Channel ID", "channel ID");
-        dup("Channel Name", "channel name");
+        dup(htan ? "CHANNEL_ID" : "Channel ID", "channel ID");
+        dup(htan ? "CHANNEL_NAME" : "Channel Name", "channel name");
         const ir = col("RRID identifier"), it = col("Target name");
+        const rridName = htan ? "RRID_IDENTIFIER" : "RRID identifier";
         if (ir != null && it != null) {
           const byR = new Map();
           f.rows.forEach((r) => {
@@ -326,14 +343,14 @@
             const m = byR.get(k) || byR.set(k, new Map()).get(k);
             if (!m.has(tg.toLowerCase())) m.set(tg.toLowerCase(), tg);
           });
-          for (const [k, m] of byR) if (m.size > 1) add("warn", "RRID identifier", `RRID:${k} is listed for different targets (${[...m.values()].join(", ")})`);
+          for (const [k, m] of byR) if (m.size > 1) add("warn", rridName, `RRID:${k} is listed for different targets (${[...m.values()].join(", ")})`);
         }
       }
 
       const order = { error: 0, warn: 1, note: 2 };
       found.sort((a, b) => order[a.level] - order[b.level]);
       const n = (lv) => found.filter((x) => x.level === lv).reduce((s, x) => s + Math.max(1, x.rows.length), 0);
-      return { t, present, missingReq, missingRec, extra, found, errors: n("error"), warns: n("warn"), notes: n("note") };
+      return { t, spec, present, missingReq, missingRec, extra, found, errors: n("error"), warns: n("warn"), notes: n("note") };
     }
 
     // ---------- Render ----------
@@ -346,23 +363,23 @@
       $("report").hidden = $("clear").hidden = !FILES.length;
       $("results").innerHTML = FILES.map((f, fi) => {
         const R = f.result = check(f);
-        const opts = MITI.tables.map((t) => `<option value="${t.id}"${t.id === f.table ? " selected" : ""}>${esc(t.id)} ${esc(t.title)}</option>`).join("");
+        const opts = MITI.tables.map((t) => `<option value="${t.id}"${t.id === f.table ? " selected" : ""}>${t.spec === "HTAN2" ? "" : `MITI ${esc(t.id)} `}${esc(t.title)}</option>`).join("");
         const ok = !R.errors;
         return `<details class="panel" open>
           <summary>${esc(f.name)} <span class="sub">${f.rows.length} row${f.rows.length === 1 ? "" : "s"}</span></summary>
-          <div class="meta"><label>MITI table <select data-file="${fi}" aria-label="MITI table for ${esc(f.name)}">${opts}</select></label>
+          <div class="meta"><label>Table <select data-file="${fi}" aria-label="Table for ${esc(f.name)}">${opts}</select></label>
             <button class="linkbtn" type="button" data-drop="${fi}">Remove</button></div>
           <div class="counts">
             <span class="count ${ok ? "ok" : "err"}"><b>${R.errors}</b> error${R.errors === 1 ? "" : "s"}</span>
             <span class="count"><b>${R.warns}</b> warning${R.warns === 1 ? "" : "s"}</span>
             <span class="count"><b>${R.notes}</b> note${R.notes === 1 ? "" : "s"}</span>
-            <span class="count"><b>${R.present.length}</b> of ${R.t.attrs.length} MITI columns present</span>
+            <span class="count"><b>${R.present.length}</b> of ${R.t.attrs.length} ${R.spec} columns present</span>
           </div>
           ${R.found.length ? `<h3 class="h3">Findings</h3><ul class="find">${R.found.map((x) =>
             `<li><span class="lvl ${x.level}">${x.level === "warn" ? "warning" : x.level}</span><b>${esc(x.attr)}</b>: ${esc(x.msg)} <span class="rows">${esc(rowsText(x.rows))}</span></li>`).join("")}</ul>`
             : `<p class="note">No problems found in the columns present.</p>`}
-          ${R.missingRec.length ? `<p class="cols"><b>Recommended columns not included:</b> ${esc(R.missingRec.map((a) => a.name).join(", "))}</p>` : ""}
-          ${R.extra.length ? `<p class="cols"><b>Columns not in this MITI table</b> (fine to keep, but check the spelling if they are meant to be MITI fields): ${esc(R.extra.join(", "))}</p>` : ""}
+          ${R.missingRec.length ? `<p class="cols"><b>${R.spec === "HTAN2" ? "Optional" : "Recommended"} columns not included:</b> ${esc(R.missingRec.map((a) => a.name).join(", "))}</p>` : ""}
+          ${R.extra.length ? `<p class="cols"><b>Columns not in this table</b> (fine to keep, but check the spelling if they are meant to be MITI fields): ${esc(R.extra.join(", "))}</p>` : ""}
         </details>`;
       }).join("");
     }
@@ -381,7 +398,13 @@
       try {
         const r = await fetch("/data/miti.json");
         MITI = await r.json();
+        MITI.tables.forEach((t) => { t.spec = "MITI"; });
         $("ver").textContent = `commit ${MITI.commit.slice(0, 7)}`;
+        try {
+          HTAN2 = await (await fetch("/data/htan2-channel.json")).json();
+          MITI.tables.push(...HTAN2.tables);
+          $("ver2").textContent = `commit ${HTAN2.commit.slice(0, 7)}`;
+        } catch { HTAN2 = null; }
         drawTemplates();
         return true;
       } catch { flash("The MITI definitions could not be loaded. Reload the page and try again."); return false; }
@@ -439,29 +462,29 @@
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     }
     $("report").addEventListener("click", () => {
-      const L = [`MITI Checker report, ${new Date().toISOString().slice(0, 10)}`, `MITI version: ${MITI.source}`, ""];
+      const L = [`MITI Checker report, ${new Date().toISOString().slice(0, 10)}`, `MITI version: ${MITI.source}`, ...(HTAN2 ? [`HTAN2 version: ${HTAN2.source}`] : []), ""];
       for (const f of FILES) {
         const R = f.result;
         L.push(`${f.name}  (table ${R.t.id}, ${f.rows.length} rows)`);
-        L.push(`  ${R.errors} errors, ${R.warns} warnings, ${R.notes} notes; ${R.present.length} of ${R.t.attrs.length} MITI columns present`);
+        L.push(`  ${R.errors} errors, ${R.warns} warnings, ${R.notes} notes; ${R.present.length} of ${R.t.attrs.length} ${R.spec} columns present`);
         for (const x of R.found) L.push(`  ${x.level.toUpperCase()}  ${x.attr}: ${x.msg}${x.rows.length ? `  [${rowsText(x.rows)}]` : ""}`);
         if (R.missingRec.length) L.push(`  Recommended columns not included: ${R.missingRec.map((a) => a.name).join(", ")}`);
-        if (R.extra.length) L.push(`  Columns not in this MITI table: ${R.extra.join(", ")}`);
+        if (R.extra.length) L.push(`  Columns not in this table: ${R.extra.join(", ")}`);
         L.push("");
       }
-      L.push("Generated with MITI Checker (suyogpathare.com/miti-check/). Checks follow the MITI guidelines (Schapiro et al., Nature Methods 2022).");
+      L.push("Generated with MITI Checker (suyogpathare.com/miti-check/). Checks follow the MITI guidelines (Schapiro et al., Nature Methods 2022) and, for HTAN2 channel tables, the HTAN Phase 2 data model.");
       download("miti-check-report.txt", "text/plain", L.join("\n") + "\n");
     });
     const csvCell = (x) => { x = String(x ?? ""); return /[",\n\r]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x; };
     function drawTemplates() {
       $("tpl").innerHTML = MITI.tables.map((t) =>
-        `<li><button class="linkbtn" type="button" data-tpl="${t.id}">${esc(t.id)} ${esc(t.title)}</button> <span class="rows">${t.attrs.length} columns</span></li>`).join("");
+        `<li><button class="linkbtn" type="button" data-tpl="${t.id}">${t.spec === "HTAN2" ? "" : `MITI ${esc(t.id)} `}${esc(t.title)}</button> <span class="rows">${t.attrs.length} columns</span></li>`).join("");
     }
     $("tpl").addEventListener("click", (e) => {
       const id = e.target.dataset.tpl; if (!id) return;
       const t = tableById(id);
       const cols = [...t.attrs.filter((a) => a.level === "required" && !a.when), ...t.attrs.filter((a) => !(a.level === "required" && !a.when))];
-      download(`miti-${id}-template.csv`, "text/csv", cols.map((a) => csvCell(a.name)).join(",") + "\r\n");
+      download(`${id.startsWith("htan2") ? id : `miti-${id}`}-template.csv`, "text/csv", cols.map((a) => csvCell(a.name)).join(",") + "\r\n");
     });
 
     ready();

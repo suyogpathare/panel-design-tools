@@ -46,8 +46,10 @@ Scientific design and validation by Suyog Pathare.
   element and mass, or both barcode strands) rather than all label columns,
   exempts nuclear stains from antibody-only fields, and flags duplicate
   channel IDs and names and one RRID used for different targets. It also
-  checks the channel table saved in Methods Writer, offers blank templates for
-  each table, and downloads a text report. Files are read in the browser and
+  checks the channel table saved in Methods Writer and channel tables written
+  for the HTAN Phase 2 data model (its required columns, metal element list,
+  and HTAN panel ID and RRID formats), offers blank templates for each table,
+  and downloads a text report. Files are read in the browser and
   nothing is uploaded.
 
 Not affiliated with or endorsed by any vendor or database named here.
@@ -63,6 +65,7 @@ Not affiliated with or endorsed by any vendor or database named here.
 | [FPbase](https://www.fpbase.org) | dye spectra (`public/data/dyes.json`, built) | CC BY-SA 4.0 |
 | [HGNC](https://www.genenames.org), [MGI](https://www.informatics.jax.org) | gene symbols and aliases (`public/data/genes-*.json`, built) | see sites |
 | [MITI](https://github.com/miti-consortium/MITI) | field definitions and value lists (Methods Writer; `public/data/miti.json`, built, for MITI Checker) | MIT; see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) |
+| [HTAN Phase 2 data model](https://github.com/ncihtan/htan2-data-model) | ChannelMetadata definitions (`public/data/htan2-channel.json`, built by `scripts/build-htan2.mjs`, for MITI Checker) | MIT; see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) |
 | Vendor panel files | PanelScout | loaded by each user from the vendor; never hosted or redistributed here |
 
 ## Layout
