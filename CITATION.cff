@@ -6,7 +6,7 @@ authors:
   - family-names: Pathare
     given-names: Suyog
     orcid: "https://orcid.org/0000-0001-8856-3796"
-version: 1.6.0
+version: 1.7.0
 date-released: 2026-12-22
 license: MIT
 repository-code: "https://github.com/suyogpathare/panel-design-tools"
