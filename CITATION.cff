@@ -23,7 +23,7 @@ abstract: >-
   loads from the vendors, resolving aliases through HGNC and MGI. Methods Writer drafts the
   methods section and a channel-level metadata table for a multiplex tissue
   imaging study, following the MITI reporting guidelines, from what the user
-  enters. MITI Checker checks filled-in MITI metadata tables for empty required
+  enters, and a markers.csv for the MCMICRO pipeline. MITI Checker checks filled-in MITI metadata tables for empty required
   fields, values outside the MITI value lists, wrong types and channel-table
   inconsistencies, in the browser, and also checks channel tables written for
   the HTAN Phase 2 data model.
