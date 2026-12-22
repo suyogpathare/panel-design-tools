@@ -154,6 +154,9 @@
       td:first-child .sub { display: none; }
       td:first-child { min-width: 7em; }
     }
+    .gene-more > summary { cursor: pointer; color: var(--link); font-size: 14px; margin-top: 10px; }
+    .panel-jump { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 20; border: 0; cursor: pointer; font: inherit; font-size: 14px; font-weight: 500; color: #fff; background: var(--pill); padding: 10px 18px; border-radius: 6px; box-shadow: 0 2px 10px rgba(0,0,0,.15); }
+    .panel-jump[hidden] { display: none; }
   </style>
 </head>
 <body>
@@ -191,71 +194,6 @@
         <div class="progress" id="progress" hidden role="progressbar" aria-label="Loading results" aria-valuemin="0" aria-valuemax="100"><div class="bar" id="progress-bar"></div></div>
         <p class="progress-note" id="progress-note" hidden></p>
         <div id="gene"></div>
-        <details class="panel" id="panel">
-          <summary id="panel-title">Panel builder</summary>
-          <div class="pb-row">
-            <label>Platform
-              <select id="pb-platform">
-                <option value="indirect">Immunofluorescence, primary + secondary antibodies</option>
-                <option value="cyclic">Cyclic immunofluorescence, direct conjugates (e.g. CyCIF)</option>
-                <option value="phenocycler">PhenoCycler (DNA-barcoded antibodies)</option>
-                <option value="metal">Imaging mass cytometry or MIBI (metal-tagged)</option>
-              </select>
-            </label>
-            <label>Tissue species
-              <select id="pb-species"><option>Human</option><option>Mouse</option><option>Rat</option></select>
-            </label>
-          </div>
-          <details class="pb-add" id="pb-add">
-            <summary>Add targets from a list</summary>
-            <p class="note" style="margin-top:8px">One antibody is suggested per target: catalog entries used in a HuBMAP OMAP panel first, then the format that suits the platform, then the most citations. Up to 25 targets.</p>
-            <textarea id="pb-list" spellcheck="false" placeholder="CD3E, CD8A, PD-L1, FOXP3 …"></textarea>
-            <div class="pb-row"><button class="pill" type="button" id="pb-suggest">Suggest antibodies</button><span class="note" id="pb-status" style="margin:0"></span></div>
-            <div id="pb-suggestions"></div>
-          </details>
-          <div id="pb-body">
-          <div class="tablewrap">
-            <table>
-              <thead><tr><th>Target</th><th>Clone</th><th>Vendor · catalog</th><th>Host</th><th>Conjugate</th><th>RRID</th><th></th></tr></thead>
-              <tbody id="panel-rows"></tbody>
-            </table>
-          </div>
-          <ul class="flags" id="panel-flags"></ul>
-          <div id="pb-plan"></div>
-          <div class="actions">
-            <button class="linkbtn" type="button" id="panel-csv">Download panel CSV</button>
-            <button class="linkbtn" type="button" id="panel-clear">Clear panel</button>
-          </div>
-          </div>
-          <p class="note">Checks list what the catalog records say (host, conjugate, target, status) and what the chosen platform usually needs. They are prompts for review, not a judgement of whether a panel will work. The panel is saved in this browser only.</p>
-        </details>
-
-        <details class="panel" id="vr">
-          <summary id="vr-title">Validation record</summary>
-          <p class="note">Record the specificity evidence you have for each antibody in the panel, following the five validation strategies proposed by the International Working Group for Antibody Validation (Uhlén M et al., <i>Nature Methods</i> 2016). Published knockout results and OMAP use are filled in where the public sources have them. The record lists evidence; it does not judge whether an antibody is validated.</p>
-          <p class="note" id="vr-empty">Add antibodies to the panel above to start a record.</p>
-          <div id="vr-body" hidden>
-            <div class="pb-row">
-              <label>Intended use <input type="text" id="vr-use" placeholder="e.g. multiplex IF on FFPE tissue"></label>
-              <label>Samples <input type="text" id="vr-samples" placeholder="e.g. human tonsil and colon"></label>
-            </div>
-            <div id="vr-list"></div>
-            <div class="pb-row vr-plan"><label>Lot-to-lot plan <input type="text" id="vr-lots" placeholder="optional; e.g. each new lot is stained beside the previous lot on control tissue"></label></div>
-            <h3 class="vr-h">Authentication text</h3>
-            <p class="note" style="margin-top:4px">Built only from what you entered above and the public records shown. Copy it and edit it before use; in NIH applications this information belongs in the Authentication of Key Resources attachment.</p>
-            <textarea id="vr-text" class="vr-text" readonly></textarea>
-            <div class="actions">
-              <button class="linkbtn" type="button" id="vr-copy">Copy text</button>
-              <button class="linkbtn" type="button" id="vr-print">Print record</button>
-              <button class="linkbtn" type="button" id="vr-csv">Download CSV</button>
-              <button class="linkbtn" type="button" id="vr-json">Download JSON</button>
-              <label class="linkbtn vr-load">Load JSON<input type="file" id="vr-file" accept=".json,application/json" hidden></label>
-              <button class="linkbtn" type="button" id="vr-clear">Clear record</button>
-            </div>
-          </div>
-          <p class="note">Saved in this browser only. Download the JSON to keep a copy or move it to another computer.</p>
-        </details>
-
         <div id="results" hidden>
           <div class="viewbar">
             <div class="seg" role="group" aria-label="View">
@@ -323,24 +261,91 @@
           </div>
         </div>
 
+        <button class="panel-jump" id="panel-jump" type="button" hidden></button>
+        <details class="panel" id="panel">
+          <summary id="panel-title">Panel builder</summary>
+          <div class="pb-row">
+            <label>Platform
+              <select id="pb-platform">
+                <option value="indirect">Immunofluorescence, primary + secondary antibodies</option>
+                <option value="cyclic">Cyclic immunofluorescence, direct conjugates (e.g. CyCIF)</option>
+                <option value="phenocycler">PhenoCycler (DNA-barcoded antibodies)</option>
+                <option value="metal">Imaging mass cytometry or MIBI (metal-tagged)</option>
+              </select>
+            </label>
+            <label>Tissue species
+              <select id="pb-species"><option>Human</option><option>Mouse</option><option>Rat</option></select>
+            </label>
+          </div>
+          <details class="pb-add" id="pb-add">
+            <summary>Add targets from a list</summary>
+            <p class="note" style="margin-top:8px">One antibody is suggested per target: catalog entries used in a HuBMAP OMAP panel first, then the format that suits the platform, then the most citations. Up to 25 targets.</p>
+            <textarea id="pb-list" spellcheck="false" placeholder="CD3E, CD8A, PD-L1, FOXP3 …"></textarea>
+            <div class="pb-row"><button class="pill" type="button" id="pb-suggest">Suggest antibodies</button><span class="note" id="pb-status" style="margin:0"></span></div>
+            <div id="pb-suggestions"></div>
+          </details>
+          <div id="pb-body">
+          <div class="tablewrap">
+            <table>
+              <thead><tr><th>Target</th><th>Clone</th><th>Vendor · catalog</th><th>Host</th><th>Conjugate</th><th>RRID</th><th></th></tr></thead>
+              <tbody id="panel-rows"></tbody>
+            </table>
+          </div>
+          <ul class="flags" id="panel-flags"></ul>
+          <div id="pb-plan"></div>
+          <div class="actions">
+            <button class="linkbtn" type="button" id="panel-csv">Download panel CSV</button>
+            <button class="linkbtn" type="button" id="panel-clear">Clear panel</button>
+          </div>
+          </div>
+          <p class="note">Checks list what the catalog records say (host, conjugate, target, status) and what the chosen platform usually needs. They are prompts for review, not a judgement of whether a panel will work. The panel is saved in this browser only.</p>
+        </details>
+
+        <details class="panel" id="vr">
+          <summary id="vr-title">Validation record</summary>
+          <p class="note">Record the specificity evidence you have for each antibody in the panel, following the five validation strategies proposed by the International Working Group for Antibody Validation (Uhlén M et al., <i>Nature Methods</i> 2016). Published knockout results and OMAP use are filled in where the public sources have them. The record lists evidence; it does not judge whether an antibody is validated.</p>
+          <p class="note" id="vr-empty">Add antibodies to the panel above to start a record.</p>
+          <div id="vr-body" hidden>
+            <div class="pb-row">
+              <label>Intended use <input type="text" id="vr-use" placeholder="e.g. multiplex IF on FFPE tissue"></label>
+              <label>Samples <input type="text" id="vr-samples" placeholder="e.g. human tonsil and colon"></label>
+            </div>
+            <div id="vr-list"></div>
+            <div class="pb-row vr-plan"><label>Lot-to-lot plan <input type="text" id="vr-lots" placeholder="optional; e.g. each new lot is stained beside the previous lot on control tissue"></label></div>
+            <h3 class="vr-h">Authentication text</h3>
+            <p class="note" style="margin-top:4px">Built only from what you entered above and the public records shown. Copy it and edit it before use; in NIH applications this information belongs in the Authentication of Key Resources attachment.</p>
+            <textarea id="vr-text" class="vr-text" readonly></textarea>
+            <div class="actions">
+              <button class="linkbtn" type="button" id="vr-copy">Copy text</button>
+              <button class="linkbtn" type="button" id="vr-print">Print record</button>
+              <button class="linkbtn" type="button" id="vr-csv">Download CSV</button>
+              <button class="linkbtn" type="button" id="vr-json">Download JSON</button>
+              <label class="linkbtn vr-load">Load JSON<input type="file" id="vr-file" accept=".json,application/json" hidden></label>
+              <button class="linkbtn" type="button" id="vr-clear">Clear record</button>
+            </div>
+          </div>
+          <p class="note">Saved in this browser only. Download the JSON to keep a copy or move it to another computer.</p>
+        </details>
+
+
         <p class="credits">
-          Catalog data: <a href="https://www.antibodyregistry.org">Antibody Registry</a> (RRIDs; CC BY, with vendor-supplied fields for non-commercial use, as here). Registry citation counts are as recorded by the registry and can be incomplete.
-          Papers: number of articles in <a href="https://europepmc.org">Europe PMC</a> whose text mentions the clone name together with the target; a rough measure of use that can include unrelated mentions of the same name.
-          Gene names, synonyms and HPA antibody reliability: <a href="https://www.proteinatlas.org">Human Protein Atlas</a>, CC BY 4.0
+          Catalog data: <a href="https://www.antibodyregistry.org" target="_blank" rel="noopener">Antibody Registry</a> (RRIDs; CC BY, with vendor-supplied fields for non-commercial use, as here). Registry citation counts are as recorded by the registry and can be incomplete.
+          Papers: number of articles in <a href="https://europepmc.org" target="_blank" rel="noopener">Europe PMC</a> whose text mentions the clone name together with the target; a rough measure of use that can include unrelated mentions of the same name.
+          Gene names, synonyms and HPA antibody reliability: <a href="https://www.proteinatlas.org" target="_blank" rel="noopener">Human Protein Atlas</a>, CC BY 4.0
           (Uhlén M et al., Tissue-based map of the human proteome, <i>Science</i> 2015).
-          OMAP badges: antibodies used in the <a href="https://humanatlas.io/omap">HuBMAP Organ Mapping Antibody Panels</a> for multiplexed tissue imaging (Human Reference Atlas, CC BY 4.0), matched by RRID, or by clone and gene.
-          KO badges: knockout-based characterization by <a href="https://ycharos.com">YCharOS</a>, published by <a href="https://onlygoodantibodies.co.uk">Only Good Antibodies</a> (CC BY 4.0), matched by RRID, or by gene and clone for the same monoclonal sold under another catalog number. ✓ supportive, ~ limited support, ✗ not supportive, in IHC or else cell immunofluorescence; hover for western blot and IP. Coverage is still small: 166 proteins as of November 2026, mostly from neuroscience.
+          OMAP badges: antibodies used in the <a href="https://humanatlas.io/omap" target="_blank" rel="noopener">HuBMAP Organ Mapping Antibody Panels</a> for multiplexed tissue imaging (Human Reference Atlas, CC BY 4.0), matched by RRID, or by clone and gene.
+          KO badges: knockout-based characterization by <a href="https://ycharos.com" target="_blank" rel="noopener">YCharOS</a>, published by <a href="https://onlygoodantibodies.co.uk" target="_blank" rel="noopener">Only Good Antibodies</a> (CC BY 4.0), matched by RRID, or by gene and clone for the same monoclonal sold under another catalog number. ✓ supportive, ~ limited support, ✗ not supportive, in IHC or else cell immunofluorescence; hover for western blot and IP. Coverage is still small: 166 proteins as of November 2026, mostly from neuroscience.
           Validation record: strategies from Uhlén M et al., A proposal for validation of antibodies, <i>Nature Methods</i> 2016; results are what the user enters, and nothing is sent anywhere.
-          Bleed-through estimates: dye spectra from <a href="https://www.fpbase.org">FPbase</a> (CC BY-SA 4.0; Lambert TJ, <i>Nature Methods</i> 2019).
+          Bleed-through estimates: dye spectra from <a href="https://www.fpbase.org" target="_blank" rel="noopener">FPbase</a> (CC BY-SA 4.0; Lambert TJ, <i>Nature Methods</i> 2019).
           This page lists what the public sources record; check validation data with the vendor before use.
         </p>
-        <p class="credits cite"><b>How to cite:</b> Pathare S. AbScout: antibody catalog search for multiplex tissue imaging. Version 1.2, 2026. https://suyogpathare.com/abscout/<span class="doi"> <a href="https://doi.org/10.5281/zenodo.24326636">doi:10.5281/zenodo.24326636</a></span><br>Scientific design and validation by Suyog Pathare.</p>
+        <p class="credits cite"><b>How to cite:</b> Pathare S. AbScout: antibody catalog search for multiplex tissue imaging. Version 1.6, 2026. https://suyogpathare.com/abscout/<span class="doi"> <a href="https://doi.org/10.5281/zenodo.24326636" target="_blank" rel="noopener">doi:10.5281/zenodo.24326636</a></span><br>Scientific design and validation by Suyog Pathare.</p>
       </div>
     </section>
   </main>
 
   <footer>
-    <div class="wrap">© <span id="yr"></span> Suyog Pathare</div>
+    <div class="wrap"><p class="cite">To cite: Pathare S. AbScout, PanelScout, Methods Writer and MITI Checker: panel design and methods reporting tools for spatial biology. Zenodo. <a href="https://doi.org/10.5281/zenodo.24326636" target="_blank" rel="noopener">doi:10.5281/zenodo.24326636</a></p>© <span id="yr"></span> Suyog Pathare</div>
   </footer>
 
   <script>
@@ -492,6 +497,7 @@
       drawVr();
       $("pb-body").hidden = !panel.length;
       $("panel-title").textContent = panel.length ? `Panel builder · ${panel.length} antibod${panel.length === 1 ? "y" : "ies"}` : "Panel builder";
+      updatePanelJump();
       if (!panel.length) { $("pb-plan").innerHTML = ""; return; }
       $("panel-rows").innerHTML = panel.map((x) => `<tr>
           <td>${esc(x.gene || short(x.target, 30))}</td>
@@ -499,7 +505,7 @@
           <td>${orderLink(x, esc(x.vendor))}<span class="sub">${esc(x.catalog)}</span></td>
           <td>${esc(x.host) || "—"}</td>
           <td>${esc(x.conjugate) || "—"}</td>
-          <td><a href="https://www.antibodyregistry.org/${esc(x.rrid)}">${esc(x.rrid)}</a></td>
+          <td><a href="https://www.antibodyregistry.org/${esc(x.rrid)}" target="_blank" rel="noopener">${esc(x.rrid)}</a></td>
           <td><button class="linkbtn" type="button" data-remove="${esc(x.rrid)}">Remove</button></td>
         </tr>`).join("");
       const f = panelFlags();
@@ -517,6 +523,8 @@
     const savePb = () => { try { localStorage.setItem(PB_KEY, JSON.stringify(pb)); } catch {} };
     const platform = () => pb.platform;
     let lastPlan = new Map(); // rrid -> {round, channel}
+    const PLAN_KEY = "abscout-plan-v1"; // read by Methods Writer on import
+    const savePlan = () => { try { localStorage.setItem(PLAN_KEY, JSON.stringify({ platform: platform(), plan: Object.fromEntries(lastPlan) })); } catch {} };
 
     async function fillMissingRna() {
       const need = panel.filter((x) => x.gene && !x.rna && !x.rnaTried && !x.rnaFrom);
@@ -588,7 +596,8 @@
       return out;
     }
 
-    function renderPlan() {
+    function renderPlan() { renderPlanInner(); savePlan(); }
+    function renderPlanInner() {
       const el = $("pb-plan");
       lastPlan = new Map();
       const plat = platform();
@@ -667,7 +676,7 @@
         ${warn.length ? `<ul class="flags">${warn.map((w) => `<li class="warn">${esc(w)}</li>`).join("")}</ul>` : ""}
         <h3 style="margin-top:18px">Bleed-through (estimate)</h3>
         ${!dyes ? `<p class="note">Loading spectra…</p>` : spectral.length ? `<ul class="flags">${spectral.map((w) => `<li class="warn">${esc(w)}</li>`).join("")}</ul>` : `<p class="note">No pair of dyes imaged together is expected to bleed 10% or more into another's channel.</p>`}
-        <p class="note">Estimated from <a href="https://www.fpbase.org">FPbase</a> spectra (CC BY-SA 4.0) for equal labeling, with each channel excited at its dye's peak and collecting from 10 nm below to 30 nm above its emission peak. Your lasers, filters and target abundance change the real numbers; check with single-stain controls. <a href="https://www.fpbase.org/spectra/">FPbase spectra viewer</a></p>
+        <p class="note">Estimated from <a href="https://www.fpbase.org" target="_blank" rel="noopener">FPbase</a> spectra (CC BY-SA 4.0) for equal labeling, with each channel excited at its dye's peak and collecting from 10 nm below to 30 nm above its emission peak. Your lasers, filters and target abundance change the real numbers; check with single-stain controls. <a href="https://www.fpbase.org/spectra/" target="_blank" rel="noopener">FPbase spectra viewer</a></p>
         <p class="note">Expression is normal-tissue RNA from the Human Protein Atlas consensus data. RNA is a rough guide to protein abundance and says nothing about disease tissue; titrate each antibody before fixing the plan.</p>
       </div>`;
     }
@@ -723,12 +732,14 @@
       if (!targets.length) { $("pb-status").textContent = "Enter at least one target."; return; }
       const plat = platform();
       await omapReady; await koReady;
-      suggestions = targets.map((t) => ({ t, state: "loading" }));
+      // Nuclear stains and intercalators are not antibodies: list them, but do not search the registry.
+      const NUCLEAR = /^(dapi|hoechst(\s?\d+)?|draq[57]|syto(x)?(\s?\w+)?|propidium(\s?iodide)?|pi|ir\s?\d*\s*intercalator|intercalator|nuclear\s?stain)$/i;
+      suggestions = targets.map((t) => ({ t, state: NUCLEAR.test(t) ? "stain" : "loading" }));
       drawSuggestions();
       let done = 0;
       const hostsUsed = new Set(panel.filter((x) => isUnconj(x.conjugate)).map((x) => x.host));
       const fluorsUsed = new Set(panel.filter((x) => isFluor(x.conjugate)).map((x) => x.conjugate));
-      await pool(suggestions, 2, async (sg) => {
+      await pool(suggestions.filter((sg) => sg.state === "loading"), 2, async (sg) => {
         try {
           const r = await fetch(`/api/antibodies?q=${encodeURIComponent(QUERY[sg.t.toUpperCase()] || sg.t)}&species=${encodeURIComponent(pb.species || "Human")}`);
           const j = await r.json();
@@ -761,10 +772,11 @@
           sg.state = sg.cands.length ? "ok" : "none";
         } catch { sg.state = "error"; }
         done++;
-        $("pb-status").textContent = `Searching the registry: ${done} of ${suggestions.length}`;
+        $("pb-status").textContent = `Searching the registry: ${done} of ${suggestions.filter((x) => x.state !== "stain").length}`;
         drawSuggestions();
       });
-      $("pb-status").textContent = `${suggestions.filter((s) => s.state === "ok").length} of ${suggestions.length} targets have a suggestion.`;
+      const nAb = suggestions.filter((s) => s.state !== "stain").length;
+      $("pb-status").textContent = `${suggestions.filter((s) => s.state === "ok").length} of ${nAb} target${nAb === 1 ? "" : "s"} ha${nAb === 1 ? "s" : "ve"} a suggestion.`;
     }
     async function pool(list, n, fn) {
       let k = 0;
@@ -776,6 +788,7 @@
       $("pb-suggestions").innerHTML = !suggestions.length ? "" : `<div class="tablewrap"><table class="pb-sug">
         <thead><tr><th>Target</th><th>Suggested antibody</th><th>Why</th><th></th></tr></thead>
         <tbody>${suggestions.map((sg, k) => {
+          if (sg.state === "stain") return `<tr><td>${esc(sg.t)}</td><td colspan="3" class="sub">Nuclear stain, not an antibody, so nothing is suggested. Give it its own channel and add it as a row in Methods Writer.</td></tr>`;
           if (sg.state === "loading") return `<tr><td>${esc(sg.t)}</td><td colspan="3" class="sub">Searching…</td></tr>`;
           if (sg.state === "error") return `<tr><td>${esc(sg.t)}</td><td colspan="3" class="sub">The registry did not answer; try again.</td></tr>`;
           if (sg.state === "none") return `<tr><td>${esc(sg.t)}</td><td colspan="3" class="sub">No current catalog entry in a suitable format${plat === "cyclic" ? " (fluorophore-conjugated or unconjugated)" : ""}.</td></tr>`;
@@ -935,6 +948,22 @@
       render();
     }
 
+    // Floating "Panel builder · N" bar: the panel sits below the results, so
+    // show its count at the bottom of the screen until the panel is in view.
+    var panelInView = false; // var: updatePanelJump can run before this line on load
+    function updatePanelJump() {
+      const b = $("panel-jump"); if (!b) return;
+      b.textContent = `Panel builder · ${panel.length} antibod${panel.length === 1 ? "y" : "ies"} ↓`;
+      b.hidden = !panel.length || panelInView;
+    }
+    if ("IntersectionObserver" in window) {
+      new IntersectionObserver((es) => { panelInView = es[0].isIntersecting; updatePanelJump(); }).observe($("panel"));
+    }
+    $("panel-jump").addEventListener("click", () => {
+      $("panel").open = true;
+      $("panel").scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+
     function renderGene() {
       const g = data.gene;
       if (!g) { $("gene").innerHTML = ""; return; }
@@ -943,8 +972,10 @@
         <div class="gene">
           <h2>${esc(g.symbol)}</h2>
           ${g.synonyms.length ? `<p class="syn">Also known as ${esc(g.synonyms.join(", "))}</p>` : ""}
+          <details class="gene-more">
+          <summary>Gene details: UniProt, HPA antibodies, knockout data, imaging panels and tissue expression</summary>
           <dl>
-            ${g.uniprot.length ? `<dt>UniProt</dt><dd>${g.uniprot.map((u) => `<a href="https://www.uniprot.org/uniprotkb/${esc(u)}">${esc(u)}</a>`).join(", ")}</dd>` : ""}
+            ${g.uniprot.length ? `<dt>UniProt</dt><dd>${g.uniprot.map((u) => `<a href="https://www.uniprot.org/uniprotkb/${esc(u)}" target="_blank" rel="noopener">${esc(u)}</a>`).join(", ")}</dd>` : ""}
             <dt>HPA antibodies</dt><dd>${esc(abs)}</dd>
             ${g.hpa_ihc_reliability ? `<dt>HPA IHC reliability</dt><dd>${esc(g.hpa_ihc_reliability)}</dd>` : ""}
             ${g.hpa_url ? `<dt>Protein Atlas</dt><dd><a class="link-chevron" href="${esc(g.hpa_url)}/antibody">Staining and validation</a></dd>` : ""}
@@ -953,6 +984,7 @@
           </dl>
           ${omapBlock(g)}
           ${tissueBlock(g)}
+          </details>
         </div>`;
     }
 
@@ -1119,7 +1151,7 @@
           <td class="hide-sm">${esc(i.host) || "—"}${i.reactivity.length ? `<span class="sub">vs ${esc(short(i.reactivity.join(", "), 30))}</span>` : ""}</td>
           <td class="hide-sm">${esc(i.conjugate) || "—"}</td>
           <td class="num">${i.citations}</td>
-          <td class="hide-sm"><a href="https://www.antibodyregistry.org/${esc(i.rrid)}">${esc(i.rrid)}</a>${omapTag(i.omap)}${koTag(i.ko)}</td>
+          <td class="hide-sm"><a href="https://www.antibodyregistry.org/${esc(i.rrid)}" target="_blank" rel="noopener">${esc(i.rrid)}</a>${omapTag(i.omap)}${koTag(i.ko)}</td>
         </tr>`;
       }).join("");
       $("more").hidden = rows.length <= shown;
