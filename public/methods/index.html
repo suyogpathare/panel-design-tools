@@ -264,18 +264,22 @@
       let plan = {};
       try { const j = JSON.parse(localStorage.getItem("abscout-plan-v1") || "{}") || {}; if (j.plan && typeof j.plan === "object") plan = j.plan; } catch {}
       if (!Array.isArray(panel) || !panel.length) { flash("abs-flash", "No AbScout panel is saved in this browser. Add antibodies to the panel in AbScout first."); return; }
-      let added = 0;
+      const fresh = [];
       for (const x of panel) {
-        if (!x || !x.rrid || S.abs.some((r) => r.rrid === x.rrid)) continue;
+        if (!x || !x.rrid || S.abs.some((r) => r.rrid === x.rrid) || fresh.some((r) => r.rrid === x.rrid)) continue;
         const rec = vr[x.rrid] || {};
         const t = cap(x.gene || x.target).slice(0, 40);
         const conj = String(x.conjugate || "").split(";").pop().trim();
-        S.abs.push({ ...blankRow(), chan: t, target: t, name: cap(x.target).slice(0, 80), clone: cap(x.clone), vendor: cap(x.vendor),
+        fresh.push({ ...blankRow(), chan: t, target: t, name: cap(x.target).slice(0, 80), clone: cap(x.clone), vendor: cap(x.vendor),
           cat: cap(x.catalog), lot: cap(rec.lot), rrid: cap(x.rrid), dil: cap(rec.dilution),
           label: /^unconj|^none$|purified/i.test(conj) || !conj ? cap((plan[x.rrid] || {}).channel) : cap(conj),
           cycle: (plan[x.rrid] || {}).round ? String(plan[x.rrid].round) : "" });
-        added++;
       }
+      // Rows in cycle order, so channel numbers (and MCMICRO's markers.csv) follow the image.
+      const cyc = (r) => (r.cycle ? +r.cycle : Infinity);
+      fresh.sort((a, b) => cyc(a) - cyc(b));
+      S.abs.push(...fresh);
+      const added = fresh.length;
       save(); drawAbs(); drawOut();
       flash("abs-flash", added ? `Imported ${added} antibod${added === 1 ? "y" : "ies"} from AbScout${Object.keys(plan).length ? ", with cycles and channels from its channel plan" : ""}. Check the channel names and labels, and add the nuclear stain.` : "Every antibody in the AbScout panel is already here.");
     });

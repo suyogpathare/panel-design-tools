@@ -435,7 +435,8 @@
     const label = (x) => x.gene || short(x.target, 24);
     const isMetal = (c) => /^\d{2,3}\s*[A-Z][a-z]?$|^[A-Z][a-z]?\s*\d{2,3}$|lanthanide|maxpar|\b(La|Pr|Nd|Sm|Eu|Gd|Tb|Dy|Ho|Er|Tm|Yb|Lu|Pt)\s*1\d\d\b/i.test(c || "");
     const isBarcode = (c) => /barcode|codex|oligo|\bdna\b|\bbx\d/i.test(c || "");
-    const isFluor = (c) => !isUnconj(c) && !isMetal(c) && !isBarcode(c) && !/biotin|hrp|peroxidase|alkaline|\bap\b|gold|agarose|magnetic|bead|purified|carrier|azide|bsa/i.test(c || "");
+    const DYE_NAME = /fluor|fitc|tritc|phyco|\bpe\b|\bapc\b|percp|alexa|\baf\s?\d|atto|dylight|coralite|\bcf\s?\d|\bcy\s?\d|\bbv\s?\d|buv|pacific|texas|rhodamine|janelia|bodipy|opal|spark|\bvio|bright|fire|amca|cascade|marina|coumarin|\b\d{3}\b/i;
+    const isFluor = (c) => DYE_NAME.test(c || "") && !isUnconj(c) && !isMetal(c) && !isBarcode(c) && !/biotin|hrp|peroxidase|alkaline|\bap\b|gold|agarose|magnetic|bead|purified|carrier|azide|bsa/i.test(c || "");
     function panelFlags() {
       const f = [];
       const plat = platform();
@@ -447,6 +448,8 @@
           if (xs.length > 1) f.push(`${xs.length} unconjugated ${h.toLowerCase()} primaries (${xs.map(label).join(", ")}): one anti-${h.toLowerCase()} secondary would detect all of them. Options include direct conjugates, isotype-specific secondaries, or sequential staining with blocking. The channel plan below keeps them in separate rounds.`);
         }
       }
+      const violet = panel.filter((x) => VIOLET_DYE.test(x.conjugate || ""));
+      if (plat === "cyclic" && violet.length) f.push(`Violet dye on ${violet.map(label).join(", ")}: it emits in the DAPI/Hoechst channel, which cyclic workflows use for the nuclear stain in every cycle. Choose another conjugate unless that channel is free.`);
       if (plat === "cyclic" && unconj.length) f.push(`Unconjugated: ${unconj.map(label).join(", ")}. Cyclic workflows usually need a direct conjugate, an in-house conjugation, or a secondary in a dedicated cycle.`);
       if (plat === "phenocycler" || plat === "metal") {
         const what = plat === "metal" ? "metal" : "DNA barcode";
@@ -683,10 +686,13 @@
 
     // Suggest one catalog entry per target.
     // Dyes made for tissue imaging vs. ones designed for flow cytometry (tandems, Brilliant Violet/UV, PE, APC, PerCP).
-    const FLOW_DYE = /\b(pe|apc|percp|bv\d|buv\d|bb\d|spark|pacific|super\s*bright|cyanine|cy[57]\b|pe[-_ ]?cy|apc[-_ ]?cy|fire|vio)/i;
+    const FLOW_DYE = /\b(pe|apc|percp|phycoerythrin|allophycocyanin|bv\d|buv\d|bb\d|spark|pacific|super\s*bright|cyanine|cy[57]\b|pe[-_ ]?cy|apc[-_ ]?cy|fire|vio)/i;
     const IMAGING_DYE = /alexa|\baf\s?\d{3}|efluor|\bcf\s?\d{3}|atto|dylight|ifluor|janelia|\bcy[35]\b|fitc|opal|rhodamine|texas red/i;
+    // Violet and UV-excited dyes emit where DAPI and Hoechst do; cyclic workflows image a nuclear stain every cycle.
+    const VIOLET_DYE = /efluor\s*450|\bbv\s?421|brilliant\s*violet\s*421|pacific\s*blue|(alexa\s*fluor|\baf|dylight|\bcf|ifluor|coralite|mfluor)\D{0,8}(350|405)|\bv450\b|super\s*bright\s*436|vioblue|atto\s*(390|425)|\bamca\b|cascade\s*blue|marina\s*blue|coumarin/i;
     function fit(i, plat) {
       const c = i.conjugate;
+      if (plat === "cyclic" && VIOLET_DYE.test(c || "")) return 0.4;
       if (plat === "cyclic") return isFluor(c) ? (IMAGING_DYE.test(c) && !/pe[-_ ]|apc[-_ ]|tandem/i.test(c) ? 3 : FLOW_DYE.test(c) ? 0.5 : 2) : isUnconj(c) ? 1 : 0;
       if (plat === "metal") return isUnconj(c) ? 2 : isMetal(c) ? 2 : 0;
       if (plat === "phenocycler") return isBarcode(c) ? 3 : isUnconj(c) ? 2 : 0;
@@ -704,8 +710,8 @@
       // (e.g. SPATA31A1 also finds entries for its paralog SPATA31A2).
       const sq = (x) => String(x || "").toLowerCase().replace(/[\s\-_/.,()]+/g, "");
       const asked = [...terms, gene && gene.symbol].map(sq).filter((n) => n.length >= 2);
-      // The protein name counts too: target "CD8" for CD8A ("cd8a" starts with "cd8").
-      const named = (i) => { const t = sq(i.target).replace(/^(human|mouse|rat)/, ""); return asked.some((n) => t.includes(n) || (t.length >= 3 && n.startsWith(t))) ? 1 : 0; };
+      // The protein name counts too: target "CD8" for CD8A ("cd8a" starts with "cd8"), ranked below an exact name.
+      const named = (i) => { const t = sq(i.target).replace(/^(human|mouse|rat)/, ""); return asked.some((n) => t.includes(n)) ? 2 : asked.some((n) => t.length >= 3 && n.startsWith(t)) ? 1 : 0; };
       const omapC = new Set(gene ? (omapByGene.get(gene.symbol) || []).map((x) => normClone(x.clone)).filter(Boolean) : []);
       const omapUse = (i) => (omap && omap.antibodies[i.rrid]) || (cloneKey(i) && omapC.has(cloneKey(i))) ? 1 : 0;
       const mono = (i) => (/monoclonal|recombinant/i.test(i.clonality) ? 1 : 0);
@@ -724,6 +730,7 @@
       bits.push(c.react === 2 ? `${pb.species} reactivity recorded` : "reactivity not recorded; check the datasheet");
       bits.push(`${c.i.citations.toLocaleString()} registry citation${c.i.citations === 1 ? "" : "s"}`);
       bits.push(isUnconj(c.i.conjugate) ? "unconjugated" : c.i.conjugate);
+      if (plat === "cyclic" && VIOLET_DYE.test(c.i.conjugate || "")) bits.push("violet dye; it shares the DAPI/Hoechst channel");
       if (FLOW_DYE.test(c.i.conjugate || "") && !IMAGING_DYE.test(c.i.conjugate || "")) bits.push("dye designed for flow cytometry; check it survives your imaging and bleaching steps");
       if (c.i.clonality) bits.push(c.i.clonality);
       return bits.join(" · ");

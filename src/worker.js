@@ -31,7 +31,7 @@ const MAJOR_VENDORS = [
 const HPA = "https://www.proteinatlas.org/api/search_download.php";
 const EPMC = "https://www.ebi.ac.uk/europepmc/webservices/rest/search";
 const UA = "abscout/1.0 (Cloudflare Worker)";
-const CACHE_VERSION = 2;
+const CACHE_VERSION = 3;
 const PAGE_SIZE = 500; // the registry serves at most the first 500 rows per search
 const CACHE_SECONDS = 86400;
 
@@ -129,16 +129,22 @@ const GREEK = { α: "alpha", β: "beta", γ: "gamma", δ: "delta", ε: "epsilon"
 const spellGreek = (q) => q.replace(/[αβγδεκλμστζ]/g, (c) => ` ${GREEK[c]} `).replace(/\s+/g, " ").trim();
 
 // Keyword search is loose: "OR2T4" also returns ~1,300 unrelated entries.
-// Keep a keyword hit only if its target, name, clone or catalog number contains
-// the first word (or the gene symbol or a synonym of it) and every other word.
+// Keep a keyword hit only if its target, name or clone contains the first word
+// (or the gene symbol or a synonym of it), or its catalog number starts with the
+// first word, and every other word appears somewhere. Gene names are not matched
+// inside catalog numbers: "GWB-650CD8" is not a CD8 antibody.
 const squash = (x) => String(x || "").toLowerCase().replace(/[\s\-_/.,()]+/g, "");
 function relevantTo(q, gene) {
   const [first, ...rest] = q.split(" ");
   const firsts = [first, ...(gene ? [gene.symbol, ...gene.synonyms.filter((n) => n.length >= 3)] : [])].map(squash).filter((n) => n.length >= 2);
   const others = rest.map(squash).filter(Boolean);
+  const typed = squash(first);
   return (item) => {
-    const hay = [item.abTarget, item.abName, item.cloneId, item.catalogNum].map(squash).join("|");
-    return firsts.some((n) => hay.includes(n)) && others.every((w) => hay.includes(w));
+    const named = [item.abTarget, item.abName, item.cloneId].map(squash).join("|");
+    const catalog = squash(item.catalogNum);
+    const hay = named + "|" + catalog;
+    const hit = firsts.some((n) => named.includes(n)) || (typed.length >= 2 && catalog.startsWith(typed));
+    return hit && others.every((w) => hay.includes(w));
   };
 }
 

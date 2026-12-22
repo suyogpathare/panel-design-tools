@@ -2,6 +2,7 @@
 
 [![DOI](https://zenodo.org/badge/1462079432.svg)](https://doi.org/10.5281/zenodo.24326636)
 [![bio.tools](https://img.shields.io/badge/bio.tools-panel--design--tools-blue)](https://bio.tools/panel-design-tools)
+[![tests](https://github.com/suyogpathare/panel-design-tools/actions/workflows/tests.yml/badge.svg)](https://github.com/suyogpathare/panel-design-tools/actions/workflows/tests.yml)
 
 Free web tools for designing spatial biology panels. Live at
 [suyogpathare.com](https://suyogpathare.com/#tools).
@@ -85,7 +86,9 @@ Not affiliated with or endorsed by any vendor or database named here.
 - `scripts/build-omap-index.mjs`, `scripts/build-ko-index.mjs`,
   `scripts/build-dyes.mjs`: build `omap.json`, `ko.json` and `dyes.json`.
 - `scripts/build-miti.mjs`: builds `miti.json` from the MITI YAML files at a
-  pinned commit (needs `npm install --no-save js-yaml`).
+  pinned commit (needs `npm install` for js-yaml).
+- `tests/`: automated checks, described below.
+- `examples/mcmicro-exemplar-001/`: a worked example on a public dataset.
 
 ## Run locally
 
@@ -97,6 +100,30 @@ node scripts/build-omap-index.mjs   # optional; omap.json is included
 node scripts/build-miti.mjs         # optional; miti.json is included
 npx wrangler dev
 ```
+
+## Worked example
+
+[`examples/mcmicro-exemplar-001/`](examples/mcmicro-exemplar-001/) runs the
+24 antibody targets of MCMICRO's public exemplar-001 CyCIF dataset through
+AbScout, Methods Writer and MITI Checker and keeps every output: the suggested
+panel, the cycle plan, the Methods Writer channel table, an MCMICRO
+markers.csv and the MITI Checker report.
+
+## Tests
+
+```bash
+npm install
+npx playwright install chromium
+npm test
+```
+
+`tests/api.test.mjs` checks the search API against the live public sources
+(common, rare and misspelled targets, Greek letters, catalog numbers, refused
+input). `tests/flow.test.mjs` drives the tool pages in a headless browser: a
+search, a panel with a nuclear stain, the import into Methods Writer, the
+MCMICRO markers.csv, and MITI Checker, and fails on any page error. GitHub
+Actions runs both on every push and every Monday, so a change in a public
+source shows up here first.
 
 ## Cite
 

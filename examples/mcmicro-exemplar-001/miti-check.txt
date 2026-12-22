@@ -1,0 +1,21 @@
+Methods Writer channel table 24 rows
+Table 
+MITI 01-clinical Clinical
+MITI 02-biospecimen Biospecimen
+MITI 03-file File
+MITI 04-channel Channel
+MITI 05-ome-tiff-header OME-TIFF header
+MITI 06-processed-data Processed data
+MITI 07-cell Cell
+MITI 08-cell-state Cell state
+HTAN2 Channel metadata
+Remove
+27 errors
+0 warnings
+0 notes
+16 of 25 MITI columns present
+Findings
+ERRORLot: required value is empty rows 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13 and 12 more
+ERRORClone: required value is empty rows 4, 8, 24
+
+Recommended columns not included: Sub-Cycle #, Excitation wavelength, Emission wavelength, Excitation bandwidth, Emission bandwidth, Concentration, Comment

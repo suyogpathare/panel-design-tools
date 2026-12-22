@@ -1,0 +1,7 @@
+Source: MCMICRO exemplar-001 markers.csv, 24 antibody targets
+AbScout: 24 of 24 targets have a suggestion.
+AbScout flags: Unconjugated: CD1D, ELANE, ACTA2. Cyclic workflows usually need a direct conjugate, an in-house conjugation, or a secondary in a dedicated cycle. Polyclonal: ELANE. Lot-to-lot variation matters more when an antibody is conjugated and validated once for a long-running panel. FITC is on 11 antibodies (CD163, PECAM1, B3GAT1, PTPRC, FCGR3A, CDH1, CD4, CD14, AIF1, CD1B, CD8A); the channel plan puts them in different cycles. Alexa Fluor 555 is on 2 antibodies (CD3D, CEACAM8); the channel plan puts them in different cycles.
+Methods Writer: Imported 24 antibodies from AbScout, with cycles and channels from its channel plan. Check the channel names and labels, and add the nuclear stain.
+markers.csv rows: 24
+MITI Checker: 27 errors / 0 warnings / 16 of 25 MITI columns present / ERRORLot: required value is empty rows 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13 and 12 more / ERRORClone: required value is empty rows 4, 8, 24
+Page errors: none
