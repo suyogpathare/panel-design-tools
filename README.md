@@ -32,8 +32,10 @@ Scientific design and validation by Suyog Pathare.
   section and channel metadata for a multiplex tissue imaging study. The form
   follows the MITI reporting guidelines (Schapiro et al., Nature Methods 2022)
   for specimen preparation, staining, imaging and image processing, imports
-  antibodies from an AbScout panel, and exports draft methods paragraphs, a
-  MITI channel-level metadata CSV and a JSON record. It lists the MITI fields
+  antibodies from an AbScout panel (with cycles and channels from its channel
+  plan), and exports draft methods paragraphs, a MITI channel-level metadata
+  CSV, a `markers.csv` for the [MCMICRO](https://mcmicro.org) image-processing
+  pipeline, and a JSON record. It lists the MITI fields
   still empty; the text is built only from what the user enters, and nothing
   leaves the browser.
 - **[MITI Checker](https://suyogpathare.com/miti-check/)**: check filled-in

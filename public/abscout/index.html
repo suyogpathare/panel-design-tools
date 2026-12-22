@@ -698,16 +698,22 @@
       if (!r.length) return 1; // not recorded
       return r.some((x) => x.includes(sp.toLowerCase())) ? 2 : 0;
     }
-    function rankCandidates(items, gene, plat) {
+    function rankCandidates(items, gene, plat, terms = []) {
       const sp = pb.species || "Human";
+      // Prefer entries whose target names what was asked for over ones found through a synonym
+      // (e.g. SPATA31A1 also finds entries for its paralog SPATA31A2).
+      const sq = (x) => String(x || "").toLowerCase().replace(/[\s\-_/.,()]+/g, "");
+      const asked = [...terms, gene && gene.symbol].map(sq).filter((n) => n.length >= 2);
+      // The protein name counts too: target "CD8" for CD8A ("cd8a" starts with "cd8").
+      const named = (i) => { const t = sq(i.target).replace(/^(human|mouse|rat)/, ""); return asked.some((n) => t.includes(n) || (t.length >= 3 && n.startsWith(t))) ? 1 : 0; };
       const omapC = new Set(gene ? (omapByGene.get(gene.symbol) || []).map((x) => normClone(x.clone)).filter(Boolean) : []);
       const omapUse = (i) => (omap && omap.antibodies[i.rrid]) || (cloneKey(i) && omapC.has(cloneKey(i))) ? 1 : 0;
       const mono = (i) => (/monoclonal|recombinant/i.test(i.clonality) ? 1 : 0);
       const kof = (i) => koFor(i.rrid, gene && gene.symbol, cloneKey(i));
       return items.filter((i) => !i.discontinued && fit(i, plat) > 0 && reactFit(i, sp) > 0 && !KIT.test(`${i.name} ${i.target}`))
-        .map((i) => { const k = kof(i); return { i, k, ko: koScore(k), omap: sp === "Human" ? omapUse(i) : 0, react: reactFit(i, sp), fit: fit(i, plat), mono: mono(i) }; })
+        .map((i) => { const k = kof(i); return { i, k, ko: koScore(k), omap: sp === "Human" ? omapUse(i) : 0, react: reactFit(i, sp), fit: fit(i, plat), mono: mono(i), named: named(i) }; })
         // Tissue-imaging evidence: OMAP use plus knockout result in IHC/IF (a failed knockout test counts against).
-        .sort((a, b) => b.fit - a.fit || (b.omap + b.ko) - (a.omap + a.ko) || (b.i.citations * b.react) - (a.i.citations * a.react) || b.mono - a.mono);
+        .sort((a, b) => b.fit - a.fit || (b.omap + b.ko) - (a.omap + a.ko) || b.named - a.named || (b.i.citations * b.react) - (a.i.citations * a.react) || b.mono - a.mono);
     }
     function why(c, plat) {
       const bits = [];
@@ -725,7 +731,9 @@
     let suggestions = [];
     async function suggest() {
       const raw = $("pb-list").value.replace(/[\u2010-\u2015\u2212]/g, "-");
-      const targets = [...new Set(raw.split(/[\s,;]+/).map((t) => t.trim()).filter(Boolean))].slice(0, 25);
+      // Commas, semicolons or lines separate targets when present, so "Hoechst 33342" stays one entry.
+      const sep = /[,;\n]/.test(raw) ? /[,;\n]+/ : /\s+/;
+      const targets = [...new Set(raw.split(sep).map((t) => t.trim().replace(/\s+/g, " ")).filter(Boolean))].slice(0, 25);
       const QUERY = { PANCK: "pan-cytokeratin", "PAN-CK": "pan-cytokeratin", PANCYTOKERATIN: "pan-cytokeratin", ASMA: "ACTA2", SMA: "ACTA2", ECAD: "CDH1", "E-CADHERIN": "CDH1", PD1: "PDCD1", "PD-1": "PDCD1", CD3: "CD3", CD3E: "CD3" };
       // Gene record to use for expression when the search term is not itself a gene symbol.
       const GENE_FOR = { CD3: "CD3E", PANCK: "KRT8", "PAN-CK": "KRT8", PANCYTOKERATIN: "KRT8" };
@@ -750,7 +758,7 @@
             try { const g = await fetch(`/api/gene?q=${encodeURIComponent(gf)}`); if (g.ok) sg.gene = (await g.json()).gene; } catch {}
             if (sg.gene && GENE_FOR[sg.t.toUpperCase()]) sg.proxy = true; // expression borrowed from a representative gene
           }
-          sg.cands = rankCandidates(j.items || [], sg.gene, plat).slice(0, 8);
+          sg.cands = rankCandidates(j.items || [], sg.gene, plat, [sg.t, QUERY[sg.t.toUpperCase()]]).slice(0, 8);
           sg.pick = 0;
           // Indirect IF: prefer a different host species when a close alternative exists.
           if (plat === "indirect" && sg.cands.length > 1) {
@@ -1123,7 +1131,8 @@
         ? ` The registry returns at most its first 500 matches per search (${Object.entries(data.totals).map(([t, n]) => `${n.toLocaleString()} for “${t}”`).join(", ")}). Add a clone, vendor or conjugate to the search to narrow it.`
         : "";
       const partialNote = data.partial ? " The registry was slow to answer part of this search, so some products may be missing; search again in a few minutes for the full list." : "";
-      const searched = data.searched.length > 1 && !t ? ` Searched “${data.searched.join("” and “")}”.` : "";
+      const searched = (data.searched.length > 1 && !t ? ` Searched “${data.searched.join("” and “")}”.` : "")
+        + (/^p[A-Z][A-Za-z0-9]+$/.test(data.query) && data.items.length < 20 ? ` For phospho-specific antibodies, also try “phospho ${data.query.slice(1)}”.` : "");
       if (!data.items.length) {
         setStatus(`No antibodies found for “${data.query}”.${searched}`);
         $("results").hidden = true;

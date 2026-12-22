@@ -98,6 +98,7 @@
           <div class="actions">
             <button class="linkbtn" type="button" id="copy">Copy text</button>
             <button class="linkbtn" type="button" id="csv">Download channel CSV</button>
+            <button class="linkbtn" type="button" id="mcmicro">Download MCMICRO markers.csv</button>
             <button class="linkbtn" type="button" id="json">Download JSON</button>
             <label class="linkbtn load">Load JSON<input type="file" id="file" accept=".json,application/json" hidden></label>
             <button class="linkbtn" type="button" id="print">Print</button>
@@ -429,6 +430,23 @@
       if (!rows.length) { flash("flash", "Add at least one channel first."); return; }
       download("channel-metadata.csv", "text/csv", [head, ...rows].map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n");
       flash("flash", "Channel IDs are numbered in row order (Channel:0:0, Channel:0:1, …). Check that they match the channel IDs in your image file.");
+    });
+    // markers.csv for MCMICRO (labsyspharm/mcmicro): one row per image channel, in image order.
+    // MCMICRO splits lines on commas without quoting, so commas in names are replaced.
+    $("mcmicro").addEventListener("click", () => {
+      const rs = S.abs.filter((r) => Object.values(r).some((x) => String(x).trim()));
+      if (!rs.length) { flash("flash", "Add at least one channel first."); return; }
+      const names = rs.map((r) => String(r.chan || r.target || r.name || "").trim().replace(/[,\r\n]+/g, " ").replace(/\s+/g, " "));
+      const lines = ["channel_number,cycle_number,marker_name", ...rs.map((r, i) => [i + 1, String(r.cycle || "").replace(/[,\s]+/g, ""), names[i]].join(","))];
+      download("markers.csv", "text/csv", lines.join("\n") + "\n");
+      const notes = [];
+      const blank = names.map((n, i) => (n ? 0 : i + 1)).filter(Boolean);
+      if (blank.length) notes.push(`row${blank.length > 1 ? "s" : ""} ${blank.join(", ")} ha${blank.length > 1 ? "ve" : "s"} no channel name`);
+      const seen = new Map(); names.forEach((n) => n && seen.set(n.toLowerCase(), (seen.get(n.toLowerCase()) || 0) + 1));
+      const dup = [...seen].filter(([, c]) => c > 1).map(([n]) => n);
+      if (dup.length) notes.push(`repeated marker names (${dup.join(", ")}); MCMICRO's output tables use them as column names, so make each unique, e.g. DNA_1, DNA_2`);
+      if (rs.some((r) => !String(r.cycle || "").trim())) notes.push("some rows have no cycle");
+      flash("flash", "Rows must be in the same order as the channels in your image, including each cycle's nuclear stain." + (notes.length ? " Check: " + notes.join("; ") + "." : ""));
     });
     $("json").addEventListener("click", () => {
       download("methods-record.json", "application/json", JSON.stringify({ format: "methods-writer", version: 1, saved: new Date().toISOString().slice(0, 10), ...S }, null, 2));

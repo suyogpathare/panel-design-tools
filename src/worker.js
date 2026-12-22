@@ -31,6 +31,7 @@ const MAJOR_VENDORS = [
 const HPA = "https://www.proteinatlas.org/api/search_download.php";
 const EPMC = "https://www.ebi.ac.uk/europepmc/webservices/rest/search";
 const UA = "abscout/1.0 (Cloudflare Worker)";
+const CACHE_VERSION = 2;
 const PAGE_SIZE = 500; // the registry serves at most the first 500 rows per search
 const CACHE_SECONDS = 86400;
 
@@ -59,7 +60,8 @@ async function cached(request, url, ctx, seconds, handler) {
   const params = [...url.searchParams.entries()]
     .map(([k, v]) => [k, v.trim().replace(/\s+/g, " ").toLowerCase()])
     .sort();
-  const key = new Request(`${url.origin}${url.pathname}?${new URLSearchParams(params)}`);
+  // Bump CACHE_VERSION when search results change, so day-old cached answers are not served.
+  const key = new Request(`${url.origin}${url.pathname}?cv=${CACHE_VERSION}&${new URLSearchParams(params)}`);
   const cache = typeof caches !== "undefined" ? caches.default : null;
   if (cache) {
     const hit = await cache.match(key);
@@ -122,7 +124,26 @@ async function paperQuery(url) {
   };
 }
 
+// Greek letters as vendors write them in target names ("γH2AX" -> "gamma H2AX").
+const GREEK = { α: "alpha", β: "beta", γ: "gamma", δ: "delta", ε: "epsilon", κ: "kappa", λ: "lambda", μ: "mu", σ: "sigma", τ: "tau", ζ: "zeta" };
+const spellGreek = (q) => q.replace(/[αβγδεκλμστζ]/g, (c) => ` ${GREEK[c]} `).replace(/\s+/g, " ").trim();
+
+// Keyword search is loose: "OR2T4" also returns ~1,300 unrelated entries.
+// Keep a keyword hit only if its target, name, clone or catalog number contains
+// the first word (or the gene symbol or a synonym of it) and every other word.
+const squash = (x) => String(x || "").toLowerCase().replace(/[\s\-_/.,()]+/g, "");
+function relevantTo(q, gene) {
+  const [first, ...rest] = q.split(" ");
+  const firsts = [first, ...(gene ? [gene.symbol, ...gene.synonyms.filter((n) => n.length >= 3)] : [])].map(squash).filter((n) => n.length >= 2);
+  const others = rest.map(squash).filter(Boolean);
+  return (item) => {
+    const hay = [item.abTarget, item.abName, item.cloneId, item.catalogNum].map(squash).join("|");
+    return firsts.some((n) => hay.includes(n)) && others.every((w) => hay.includes(w));
+  };
+}
+
 export async function search(q, vendor = "", species = "") {
+  q = spellGreek(q);
   // The first word may be a gene name or synonym ("CD45" or "CD45 HI30").
   const [first, ...rest] = q.split(" ");
   const gene = await lookupGene(first).catch(() => null);
@@ -154,10 +175,14 @@ export async function search(q, vendor = "", species = "") {
     target = { total: t.total, fetched: t.items.length, vendor: vendor || null };
     add(t.items);
   }
+  const keep = relevantTo(q, gene);
   pages.forEach((page, i) => {
     if (!page) return;
-    totals[terms[i]] = page.totalElements ?? page.items.length;
-    add(page.items);
+    const kept = page.items.filter(keep);
+    // Report a keyword total only when most of the first page was on target;
+    // otherwise the registry's count is mostly unrelated entries.
+    if (kept.length >= page.items.length / 2) totals[terms[i]] = page.totalElements ?? page.items.length;
+    add(kept);
   });
 
   const items = [...seen.values()].sort((a, b) => b.citations - a.citations);
