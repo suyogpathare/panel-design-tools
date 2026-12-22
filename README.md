@@ -1,6 +1,8 @@
 # Panel design tools: AbScout, PanelScout, Methods Writer and MITI Checker
 
 [![DOI](https://zenodo.org/badge/1462079432.svg)](https://doi.org/10.5281/zenodo.24326636)
+[![RRID](https://img.shields.io/badge/RRID-SCR__029500-blue)](https://scicrunch.org/resolver/RRID:SCR_029500)
+[![bio.tools](https://img.shields.io/badge/bio.tools-panel--design--tools-blue)](https://bio.tools/panel-design-tools)
 
 Free web tools for designing spatial biology panels. Live at
 [suyogpathare.com](https://suyogpathare.com/#tools).
