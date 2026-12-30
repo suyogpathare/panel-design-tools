@@ -59,7 +59,8 @@ Scientific design and validation by Suyog Pathare.
   different catalog number, a different host, or no listed reactivity with the
   tissue's species. It also offers blank templates for each table,
   and downloads a text report. Files are read in the browser and
-  nothing is uploaded.
+  are not uploaded; the registry comparison sends only RRIDs, catalog numbers,
+  clones and target names, and only when asked.
 
 Not affiliated with or endorsed by any vendor or database named here.
 
