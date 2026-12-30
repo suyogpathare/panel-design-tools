@@ -39,6 +39,7 @@
     .find .lvl.error { color: #c2410c; }
     .find .lvl.warn { color: var(--link); }
     .find .lvl.note { color: var(--muted); }
+    .find .lvl.look { color: #92400e; }
     .find .rows { color: var(--muted); font-size: 13px; }
     .cols { font-size: 13px; color: var(--muted); margin-top: 6px; }
     .tpl { columns: 2 220px; margin: 10px 0 0; padding-left: 18px; font-size: 14px; }
@@ -48,6 +49,7 @@
     .flash { color: var(--muted); font-size: 13px; min-height: 18px; margin-top: 8px; }
     @media (prefers-color-scheme: dark) {
       .count.err b, .find .lvl.error { color: #fb923c; }
+      .find .lvl.look { color: #fbbf24; }
       .count.ok b { color: #4ade80; }
     }
   </style>
@@ -75,7 +77,7 @@
       <div class="wrap">
         <details class="panel" open>
           <summary>Check files</summary>
-          <p class="note">One table per file, with a header row. The checker guesses which table each file is (one of the eight MITI tables, or the HTAN2 channel table) from its column names; change it if the guess is wrong. Row numbers count the header as row 1, as in a spreadsheet. Files are read in this browser and nothing is sent anywhere.</p>
+          <p class="note">One table per file, with a header row. The checker guesses which table each file is (one of the eight MITI tables, or the HTAN2 channel table) from its column names; change it if the guess is wrong. Row numbers count the header as row 1, as in a spreadsheet. Files are read in this browser. Nothing is sent anywhere unless you choose to look up antibodies in the Antibody Registry.</p>
           <div class="drop" id="drop">Drop CSV or TSV files here, or
             <label class="linkbtn load">choose files<input type="file" id="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" multiple hidden></label>
           </div>
@@ -106,12 +108,15 @@
             <li><b>Nuclear stains (channel table).</b> Rows for DAPI, Hoechst, DRAQ5, SYTO and iridium intercalators are not antibodies, so antibody name, clone and RRID are not required for them.</li>
             <li><b>Consistency (channel table).</b> Channel IDs and channel names are unique, and one RRID is not used for two different targets.</li>
             <li><b>HTAN2 channel tables.</b> Checked against the ChannelMetadata table of the HTAN Phase 2 data model: its required columns, its list of elements for metal isotopes, its number types, and its formats for HTAN panel IDs (HTA201_1_P1) and RRIDs (RRID:AB_123456). The label, nuclear-stain and consistency checks above apply too. HTAN2 makes every label column optional, so a channel with no label is a warning there, not an error.</li>
+            <li><b>Not filled in (channel table).</b> An empty dilution (with no concentration) or cycle number is a note, because MITI recommends them but does not require them.</li>
+            <li><b>Antibody Registry (channel table, on request).</b> Compares each antibody with its public record: the clone (including a target name entered as the clone), the RRID against the catalog number, the host species if the table has a host or isotype column, and whether the antibody is listed for your tissue's species. These say "check this", never "error": registry records can be incomplete or wrong, and an antibody that is not found is not confirmed.</li>
           </ul>
           <p class="note">The checker does not open image files, so it cannot confirm that channel IDs and names match your OME-TIFF header. Check those against the file.</p>
         </details>
 
         <p class="credits">Attribute names, types, requirements and value lists come from the MITI reporting guidelines: Schapiro D, Yapp C, Sokolov A, et al. MITI minimum information guidelines for highly multiplexed tissue images. <i>Nature Methods</i> 2022;19:262–267. The specification is published at <a href="https://github.com/miti-consortium/MITI">github.com/miti-consortium/MITI</a> under the MIT License, © 2021 Laboratory of Systems Pharmacology @ Harvard; this page uses it as of <span id="ver">its current version</span>. The label and nuclear-stain rules above are this tool's reading of the guidelines, not part of them. This tool is independent and not endorsed by the MITI consortium.</p>
         <p class="credits">HTAN2 channel attributes come from the HTAN Phase 2 data model, published at <a href="https://github.com/ncihtan/htan2-data-model">github.com/ncihtan/htan2-data-model</a> under the MIT License, © 2024 Adam Taylor; this page uses it as of <span id="ver2">its current version</span>. This tool is not endorsed by HTAN.</p>
+        <p class="credits">Antibody records come from the <a href="https://www.antibodyregistry.org" target="_blank" rel="noopener">Antibody Registry</a> and are looked up when you ask. This tool is not endorsed by the Antibody Registry.</p>
         <p class="credits cite"><b>How to cite:</b> Pathare S. MITI Checker: checks metadata tables for multiplex tissue imaging against the MITI guidelines. Version 1.5, 2026. https://suyogpathare.com/miti-check/ <a href="https://doi.org/10.5281/zenodo.24326636">doi:10.5281/zenodo.24326636</a> · <a href="https://scicrunch.org/resolver/RRID:SCR_029500" target="_blank" rel="noopener">RRID:SCR_029500</a><br>Scientific design and validation by Suyog Pathare.</p>
         <p class="credits">Worked example: <a href="https://github.com/suyogpathare/panel-design-tools/tree/main/examples/mcmicro-exemplar-001" target="_blank" rel="noopener">a public 24-antibody CyCIF panel from MCMICRO</a>, run through AbScout, Methods Writer and MITI Checker, with every output.</p>
       </div>
@@ -137,7 +142,7 @@
     const norm = (s) => String(s ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "");
     const blank = (x) => !String(x ?? "").trim();
     const isNA = (x) => /^(n\/?a|na|none|not applicable)$/i.test(String(x ?? "").trim());
-    const NUCLEAR = /^(dapi|hoechst|draq5|draq7|syto|sytox|propidium|ir\s?\d*\s*intercalator|intercalator|nuclear stain)/i;
+    const NUCLEAR = /^(dna[\s\d/]*$|dapi|hoechst|draq5|draq7|syto|sytox|propidium|ir\s?\d*\s*intercalator|intercalator|nuclear stain)/i;
 
     // ---------- CSV / TSV ----------
     function parseDelimited(text) {
@@ -321,6 +326,8 @@
           const naLabel = ["Fluorophore", EL].some((n) => isNA(g(n)));
           if (el !== ms) add("error", el ? MS : EL, "metal isotope needs both element and mass", rowNo);
           if (up !== lo) add("error", up ? LO : UP, "oligo barcode needs both strands", rowNo);
+          if (!nuclear && col("Dilution") != null && !has("Dilution") && !has("Concentration")) add("note", "Dilution", "no dilution or concentration given", rowNo);
+          if (col("Cycle Number") != null && blank(g("Cycle Number"))) add("note", "Cycle Number", "not filled in; leave it empty only if all channels were stained and imaged together", rowNo);
           if (!fl && !(el && ms) && !(up && lo) && !nuclear && !naLabel) add(htan ? "warn" : "error", "Label", "no label: add a fluorophore, a metal element and mass, or both barcode strands", rowNo);
         }
       });
@@ -351,7 +358,143 @@
       const order = { error: 0, warn: 1, note: 2 };
       found.sort((a, b) => order[a.level] - order[b.level]);
       const n = (lv) => found.filter((x) => x.level === lv).reduce((s, x) => s + Math.max(1, x.rows.length), 0);
-      return { t, spec, present, missingReq, missingRec, extra, found, errors: n("error"), warns: n("warn"), notes: n("note") };
+      return { t, spec, isChannel, present, missingReq, missingRec, extra, found, errors: n("error"), warns: n("warn"), notes: n("note") };
+    }
+
+    // ---------- Compare with the Antibody Registry (only when asked) ----------
+    // Everything here is a prompt to look again, never a verdict: registry records can be wrong too.
+    const key = (s) => String(s ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+    const VENDORS = [["thermo", "invitrogen", "ebioscience", "lifetechnologies", "molecularprobes"], ["dako", "agilent"],
+      ["rdsystems", "randdsystems", "biotechne", "novus"], ["fluidigm", "standardbiotools", "dvssciences"], ["cellsignal", "cst"],
+      ["roche", "ventana"], ["leica", "novocastra"], ["sigma", "millipore", "merck"], ["bethyl", "fortis"]];
+    function sameVendor(a, b) {
+      a = key(a); b = key(b);
+      if (!a || !b) return false;
+      if (a.includes(b) || b.includes(a)) return true;
+      if (/^rd$/.test(a)) a = "rdsystems";
+      return VENDORS.some((g) => g.some((x) => a.includes(x)) && g.some((x) => b.includes(x)));
+    }
+    // Pack sizes share a base number: 41-9003-82 and 41-9003-80, 3199S and 3199.
+    const catalogs = (rec) => rec.catalog.split(/\(also|[,;)]/i).map((x) => x.trim()).filter(Boolean);
+    const baseCat = (c) => { const x = String(c).trim().toLowerCase().replace(/^(\d{2}-\d{4})-\d{2}$/, "$1"); return key(/^\d{4,}[a-z]{1,2}$/.test(x) ? x.replace(/[a-z]+$/, "") : x); };
+    const sameCatalog = (rec, c) => catalogs(rec).some((x) => { const a = baseCat(x), b = baseCat(c); return a === b || (Math.min(a.length, b.length) >= 5 && (a.startsWith(b) || b.startsWith(a)))
+      || (b.length >= 4 && x.trim().toLowerCase().startsWith(String(c).trim().toLowerCase() + "-")); }) // 104R and 104R-16
+      || (baseCat(c).length >= 5 && key(rec.product_url).includes(baseCat(c))); // the vendor link names this catalog number
+    const cloneKey = (c) => key(String(c).replace(/^\s*(anti-|mab\s|clone\s)/i, "")).replace(/^ae13$/, "ae1ae3");
+    const HOSTS = /\b(mouse|rat|rabbit|goat|donkey|sheep|chicken|guinea pig|hamster|human|llama|alpaca|camel)\b/i;
+    const hostOf = (s) => (HOSTS.exec(String(s ?? "")) || [""])[0].toLowerCase();
+    const cache = new Map();
+    function record(params) {
+      const q = new URLSearchParams(params).toString();
+      if (!cache.has(q)) cache.set(q, fetch("/api/record?" + q).then(async (r) => {
+        if (r.status === 400) return { items: [], similar: [] };
+        if (!r.ok) throw new Error(r.status);
+        return r.json();
+      }).catch((e) => { cache.delete(q); throw e; }));
+      return cache.get(q);
+    }
+
+    async function compareRow(a, tissue, add) {
+      const label = (x) => `${x.vendor} ${a.catalog && sameCatalog(x, a.catalog) ? a.catalog : catalogs(x)[0] || ""}`.trim();
+      const byCatalog = a.catalog ? (await record({ catalog: a.catalog })).items : [];
+      let recs = a.vendor ? byCatalog.filter((x) => sameVendor(a.vendor, x.vendor))
+        : new Set(byCatalog.map((x) => key(x.vendor))).size === 1 ? byCatalog : [];
+      if (a.rrid && !recs.some((x) => x.rrids.includes(a.rrid))) {
+        const rs = (await record({ rrid: a.rrid })).items;
+        const r = rs.find((x) => a.catalog && sameCatalog(x, a.catalog)) || rs[0];
+        if (!r) add("RRID identifier", `no registry entry was found for RRID:${a.rrid}`);
+        else {
+          if (a.catalog && !sameCatalog(r, a.catalog)) add("RRID identifier", `RRID:${a.rrid} is recorded as ${label(r)} (${r.target || r.name}), but the table says catalog ${a.catalog}${a.clone && r.clone && cloneKey(a.clone) === cloneKey(r.clone) && sameVendor(a.vendor, r.vendor) ? ". It is the same clone from the same company, so this may be a different label or pack size" : ""}`);
+          else if (!recs.length) recs = [r];
+        }
+      }
+      let cloneOnly = "";
+      const poly = /polyclonal/i.test(a.clone);
+      let host = recs.map((x) => x.host).filter(Boolean), from = recs[0] ? label(recs[0]) : "";
+      if (recs.length) {
+        const clones = [...new Map(recs.map((x) => x.clone.replace(/^\[(.*)\]$/, "$1")).filter((c) => c && !/polyclonal|unknown|n\/?a$|^AKYP\d+$/i.test(c)).map((c) => [cloneKey(c), c])).values()];
+        const allPoly = recs.every((x) => /polyclonal/.test(x.clonality));
+        if (!a.clone) {
+          if (clones.length === 1) add("Clone", `is empty; the registry lists clone ${clones[0]} for ${from}`);
+        } else if (poly) {
+          if (clones.length && !allPoly) add("Clone", `the table says polyclonal, but the registry lists clone ${clones.join(" or ")} for ${from}`);
+        } else if (allPoly && !clones.length) {
+          add("Clone", `the table gives clone "${a.clone}", but the registry lists ${from} as polyclonal`);
+        } else if (clones.length && !clones.some((c) => cloneKey(c) === cloneKey(a.clone))) {
+          const isName = cloneKey(a.clone).length >= 3 && recs.some((x) => key(x.target + " " + x.name).includes(cloneKey(a.clone)));
+          add("Clone", isName ? `"${a.clone}" looks like a name for the target, not a clone; the registry lists clone ${clones.join(" or ")} for ${from}`
+            : `the table says "${a.clone}", but the registry lists clone ${clones.join(" or ")} for ${from}`);
+        }
+      } else if (a.clone && !poly && cloneKey(a.clone).length >= 3) {
+        const c = await record({ clone: a.clone, ...(a.target ? { target: a.target } : {}) });
+        // Newer clones are often missing from the registry, so only a near-match is worth a flag.
+        if (!c.items.length && c.similar.length) add("Clone", `no product with clone "${a.clone}" was found in the registry; a similar clone sold for ${a.target} is ${c.similar.join(" or ")}`);
+        cloneOnly = c.items.length ? "clone" : "";
+        host = c.items.map((x) => x.host).filter(Boolean); from = `clone ${a.clone}`;
+      }
+      const hosts = [...new Set(host.map(hostOf).filter(Boolean))];
+      if (a.host && hosts.length && !hosts.includes(a.host)) add(a.hostColumn, `the table says ${a.host}, but the registry lists ${hosts.join(" or ")} as the host for ${from}`);
+      if (tissue && recs.length) {
+        // Some records use vendor codes ("H, M, R"); unknown codes are left out rather than guessed.
+        const CODES = { h: "human", m: "mouse", r: "rat" };
+        const known = recs.map((x) => ({ reactivity: x.reactivity.map((s) => CODES[s.toLowerCase()] || s.toLowerCase()).filter((s) => s.length > 2) })).filter((x) => x.reactivity.length);
+        if (known.length && !known.some((x) => x.reactivity.includes(tissue)))
+          add("Target species", `the registry lists this antibody as reacting with ${[...new Set(known.flatMap((x) => x.reactivity))].join(", ")}, not ${tissue}. This can be right, for example human cells grown in a mouse`);
+      }
+      return recs.length ? "product" : cloneOnly;
+    }
+
+    const MAX_LOOKUP = 200;
+    async function compare(f) {
+      if (f.busy) return;
+      const idx = new Map(f.header.map((h, i) => [norm(h), i]));
+      const val = (r, ...names) => { for (const n of names) { const i = idx.get(norm(n)); if (i != null) { const v = String(r[i] ?? "").trim(); return isNA(v) ? "" : v; } } return ""; };
+      const hostI = f.header.findIndex((h) => /^(antibody)?(host|hostspecies|isotype|hostisotype|hostandisotype)$/.test(norm(h)));
+      const jobs = [];
+      f.rows.forEach((r, i) => {
+        const target = val(r, "Target name"), name = val(r, "Antibody Name");
+        if (NUCLEAR.test(target || val(r, "Channel Name") || name)) return;
+        const rr = /AB_\d+/i.exec(val(r, "RRID identifier"));
+        const a = { row: i + 2, target, clone: val(r, "Clone"), vendor: val(r, "Vendor"), catalog: val(r, "Catalog #", "CATALOG_NUMBER"),
+          rrid: rr ? rr[0].toUpperCase() : "", host: hostI < 0 ? "" : hostOf(r[hostI]), hostColumn: hostI < 0 ? "" : f.header[hostI] };
+        if (a.catalog || a.rrid || a.clone) jobs.push(a);
+      });
+      const L = f.look = { found: [], total: Math.min(jobs.length, MAX_LOOKUP), skipped: Math.max(0, jobs.length - MAX_LOOKUP), done: 0, matched: 0, failed: [], unmatched: [], cloneOnly: [], tissue: f.tissue || "" };
+      const add = (row) => (attr, msg) => {
+        const g = L.found.find((x) => x.attr === attr && x.msg === msg);
+        if (g) g.rows.push(row); else L.found.push({ level: "look", attr, msg, rows: [row] });
+      };
+      f.busy = true; draw();
+      const queue = jobs.slice(0, MAX_LOOKUP);
+      await Promise.all(Array.from({ length: 4 }, async () => {
+        for (let a; (a = queue.shift());) {
+          const mine = [];
+          try { const by = await compareRow(a, L.tissue, (attr, msg) => mine.push([attr, msg])); if (by === "product") L.matched++; else (by === "clone" ? L.cloneOnly : L.unmatched).push(a.row); mine.forEach((m) => add(a.row)(...m)); }
+          catch { L.failed.push(a.row); }
+          L.done++;
+          const s = $("prog-" + FILES.indexOf(f)); if (s) s.textContent = `Looking up ${L.done} of ${L.total}…`;
+        }
+      }));
+      L.found.sort((x, y) => Math.min(...x.rows) - Math.min(...y.rows));
+      f.busy = false; draw();
+    }
+    const lookSummary = (L) => {
+      let s = `Compared ${L.matched} of ${L.total} antibodies with their product's registry record.`;
+      if (L.cloneOnly.length) s += ` For ${rowsText(L.cloneOnly)} only the clone name could be looked up, because no product was matched.`;
+      if (L.unmatched.length) s += ` Nothing was found for ${rowsText(L.unmatched)}, so those are not checked.`;
+      if (L.failed.length) s += ` The lookup failed for ${rowsText(L.failed)}; try again.`;
+      if (L.skipped) s += ` Only the first ${MAX_LOOKUP} antibodies were looked up.`;
+      if (!L.tissue) s += " Tissue species was not chosen, so species reactivity was not checked.";
+      return s;
+    };
+    function lookHtml(f, fi) {
+      const L = f.look;
+      return `<h3 class="h3">Compare with the Antibody Registry</h3>
+        <p class="note">Looks up each antibody's clone, host and species. Sends its RRID, catalog number, clone and target name to this site, which searches the public Antibody Registry. The rest of the file stays in your browser.</p>
+        <div class="meta"><label>Tissue species <select data-tissue="${fi}"${f.busy ? " disabled" : ""}>${[["", "Not chosen"], ["human", "Human"], ["mouse", "Mouse"], ["rat", "Rat"]].map(([v, t]) => `<option value="${v}"${(f.tissue || "") === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>
+          ${f.busy ? `<span id="prog-${fi}" role="status">Looking up 0 of ${L.total}…</span>` : `<button class="linkbtn" type="button" data-look="${fi}">${L ? "Look up again" : "Look up antibodies"}</button>`}</div>
+        ${L && !f.busy ? `${L.found.length ? `<ul class="find">${L.found.map(findingHtml).join("")}</ul>` : ""}
+          <p class="note">${esc(lookSummary(L))} A difference is a reason to look at the vendor's page, not proof of a mistake.</p>` : ""}`;
     }
 
     // ---------- Render ----------
@@ -360,6 +503,8 @@
       const u = [...new Set(rows)].sort((a, b) => a - b);
       return u.length > 12 ? `rows ${u.slice(0, 12).join(", ")} and ${u.length - 12} more` : `row${u.length === 1 ? "" : "s"} ${u.join(", ")}`;
     };
+    const LEVELS = { warn: "warning", look: "check this" };
+    const findingHtml = (x) => `<li><span class="lvl ${x.level}">${LEVELS[x.level] || x.level}</span><b>${esc(x.attr)}</b>: ${esc(x.msg)} <span class="rows">${esc(rowsText(x.rows))}</span></li>`;
     function draw() {
       $("report").hidden = $("clear").hidden = !FILES.length;
       $("results").innerHTML = FILES.map((f, fi) => {
@@ -376,19 +521,23 @@
             <span class="count"><b>${R.notes}</b> note${R.notes === 1 ? "" : "s"}</span>
             <span class="count"><b>${R.present.length}</b> of ${R.t.attrs.length} ${R.spec} columns present</span>
           </div>
-          ${R.found.length ? `<h3 class="h3">Findings</h3><ul class="find">${R.found.map((x) =>
-            `<li><span class="lvl ${x.level}">${x.level === "warn" ? "warning" : x.level}</span><b>${esc(x.attr)}</b>: ${esc(x.msg)} <span class="rows">${esc(rowsText(x.rows))}</span></li>`).join("")}</ul>`
+          ${R.found.length ? `<h3 class="h3">Findings</h3><ul class="find">${R.found.map(findingHtml).join("")}</ul>`
             : `<p class="note">No problems found in the columns present.</p>`}
           ${R.missingRec.length ? `<p class="cols"><b>${R.spec === "HTAN2" ? "Optional" : "Recommended"} columns not included:</b> ${esc(R.missingRec.map((a) => a.name).join(", "))}</p>` : ""}
           ${R.extra.length ? `<p class="cols"><b>Columns not in this table</b> (fine to keep, but check the spelling if they are meant to be MITI fields): ${esc(R.extra.join(", "))}</p>` : ""}
+          ${R.isChannel ? lookHtml(f, fi) : ""}
         </details>`;
       }).join("");
     }
     $("results").addEventListener("change", (e) => {
+      const s = e.target.dataset.tissue;
+      if (s != null) { FILES[+s].tissue = e.target.value; if (FILES[+s].look) compare(FILES[+s]); return; }
       const i = e.target.dataset.file; if (i == null) return;
       FILES[+i].table = e.target.value; draw();
     });
     $("results").addEventListener("click", (e) => {
+      const k = e.target.dataset.look;
+      if (k != null) { compare(FILES[+k]); return; }
       const i = e.target.dataset.drop; if (i == null) return;
       FILES.splice(+i, 1); draw();
     });
@@ -469,6 +618,10 @@
         L.push(`${f.name}  (table ${R.t.id}, ${f.rows.length} rows)`);
         L.push(`  ${R.errors} errors, ${R.warns} warnings, ${R.notes} notes; ${R.present.length} of ${R.t.attrs.length} ${R.spec} columns present`);
         for (const x of R.found) L.push(`  ${x.level.toUpperCase()}  ${x.attr}: ${x.msg}${x.rows.length ? `  [${rowsText(x.rows)}]` : ""}`);
+        if (R.isChannel && f.look && !f.busy) {
+          L.push(`  Antibody Registry comparison (tissue species: ${f.look.tissue || "not chosen"}): ${lookSummary(f.look)}`);
+          for (const x of f.look.found) L.push(`  CHECK THIS  ${x.attr}: ${x.msg}  [${rowsText(x.rows)}]`);
+        }
         if (R.missingRec.length) L.push(`  Recommended columns not included: ${R.missingRec.map((a) => a.name).join(", ")}`);
         if (R.extra.length) L.push(`  Columns not in this table: ${R.extra.join(", ")}`);
         L.push("");

@@ -53,7 +53,11 @@ Scientific design and validation by Suyog Pathare.
   channel IDs and names and one RRID used for different targets. It also
   checks the channel table saved in Methods Writer and channel tables written
   for the HTAN Phase 2 data model (its required columns, metal element list,
-  and HTAN panel ID and RRID formats), offers blank templates for each table,
+  and HTAN panel ID and RRID formats). On request it compares each antibody in
+  a channel table with its Antibody Registry record and marks what to check:
+  a clone that differs or is really a target name, an RRID recorded under a
+  different catalog number, a different host, or no listed reactivity with the
+  tissue's species. It also offers blank templates for each table,
   and downloads a text report. Files are read in the browser and
   nothing is uploaded.
 
@@ -80,7 +84,8 @@ Not affiliated with or endorsed by any vendor or database named here.
   (plain HTML and JavaScript, no build step).
 - `src/worker.js`: Cloudflare Worker serving `public/` plus the API AbScout
   uses: `/api/antibodies?q=...[&vendor=...][&species=Human|Mouse|Rat]`,
-  `/api/antibodies/chunk`, `/api/gene?q=SYMBOL`, `/api/papers`. Responses are
+  `/api/antibodies/chunk`, `/api/gene?q=SYMBOL`, `/api/papers`, and
+  `/api/record?rrid=|catalog=|clone=` for MITI Checker. Responses are
   cached at the edge for a day.
 - `scripts/build-genes.py`: builds `public/data/genes-{human,mouse}.json`
   (HGNC and MGI symbols and aliases).
@@ -122,8 +127,9 @@ npm test
 (common, rare and misspelled targets, Greek letters, catalog numbers, refused
 input). `tests/flow.test.mjs` drives the tool pages in a headless browser: a
 search, a panel with a nuclear stain, the import into Methods Writer, the
-MCMICRO markers.csv, and MITI Checker, and fails on any page error. GitHub
-Actions runs both on every push and every Monday, so a change in a public
+MCMICRO markers.csv, and MITI Checker, and fails on any page error.
+`tests/record.test.mjs` checks the registry comparison on antibody details that
+published tables have given wrongly or left out. GitHub Actions runs all three on every push and every Monday, so a change in a public
 source shows up here first.
 
 ## Cite

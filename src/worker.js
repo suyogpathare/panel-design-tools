@@ -5,6 +5,8 @@
 //   - Antibody Registry (antibodyregistry.org): catalog entries with RRIDs
 //   - Europe PMC (europepmc.org): number of papers whose full text mentions a
 //     clone together with its target, via GET /api/papers
+//   - GET /api/record?rrid=|catalog=|clone= returns exact registry matches for
+//     one antibody (used by MITI Checker to compare a filled-in table)
 //   - GET /api/gene?q=SYMBOL returns just the Human Protein Atlas record
 //   - Human Protein Atlas (proteinatlas.org, CC BY 4.0): gene symbol and
 //     synonyms (so "CD45" also searches "PTPRC"), plus HPA's own antibodies
@@ -44,6 +46,9 @@ export default {
     if (url.pathname === "/api/antibodies/chunk") {
       return cached(request, url, ctx, CACHE_SECONDS, () => chunkQuery(url));
     }
+    if (url.pathname === "/api/record") {
+      return cached(request, url, ctx, CACHE_SECONDS, () => recordQuery(url));
+    }
     if (url.pathname === "/api/gene") {
       return cached(request, url, ctx, CACHE_SECONDS, () => geneQuery(url));
     }
@@ -79,6 +84,62 @@ async function cached(request, url, ctx, seconds, handler) {
   const res = json(out, 200, { "Cache-Control": `public, max-age=${ttl}` });
   if (cache && ctx) ctx.waitUntil(cache.put(key, res.clone()));
   return res;
+}
+
+// GET /api/record: registry entries that match one identifier exactly.
+//   ?rrid=AB_123456 · ?catalog=356523 · ?clone=KP1
+// With ?clone=X&target=Y and no product under that clone, "similar" lists clones
+// one character away that are sold for the same target.
+const CATALOG_JUNK = /[^a-z0-9]+/g;
+async function recordQuery(url) {
+  const get = (k) => (url.searchParams.get(k) || "").trim().replace(/\s+/g, " ");
+  const kind = ["rrid", "catalog", "clone"].find((k) => get(k));
+  if (!kind) return { error: "Give rrid, catalog or clone" };
+  const q = kind === "rrid" ? get(kind).replace(/^rrid:\s?/i, "").toUpperCase() : get(kind);
+  const target = get("target");
+  if (q.length > 40 || target.length > 40) return { error: "Query too long" };
+  if (kind === "rrid" && !/^AB_\d+$/.test(q)) return { error: "Not an antibody RRID" };
+  const key = (x) => String(x || "").toLowerCase().replace(CATALOG_JUNK, "");
+  const want = key(q);
+  if (want.length < 2) return { error: "Too short to look up" };
+  const same = {
+    rrid: (i) => i.rrids.includes(q),
+    catalog: (i) => i.catalog.split(/\(also|[,;)]/i).some((c) => [want, key(q.replace(/^(\d{4,})[a-z]{1,2}$/i, "$1"))].includes(key(c))),
+    clone: (i) => key(i.clone) === want,
+  }[kind];
+  // Keyword search does not index short clone names (it finds nothing for KP1), so
+  // clones and catalog numbers also use the registry's exact column match.
+  const exact = (col, value) => postFilter({ isAnyOf: [{ key: col, value }], sortOn: [{ key: "citation", sortorder: "desc" }], size: FILTER_PAGE, page: 1 });
+  const base = q.replace(/^(\d{4,})[a-z]{1,2}$/i, "$1");
+  const asks = {
+    rrid: () => [fetchRegistry(q)],
+    catalog: () => [exact("catalog_num", [...new Set([q, base, q.toLowerCase(), q.toUpperCase()])]), fetchRegistry(q)],
+    clone: () => [exact("clone_id", [q, `Clone ${q}`, `clone ${q}`, `[${q}]`])],
+  }[kind]();
+  const pages = await Promise.all(asks);
+  const seen = new Map();
+  for (const raw of pages.flatMap((p) => p.items)) {
+    // An entry can carry two numbers, an older and a current one; either is its RRID.
+    const item = { ...slim(raw), rrids: [...new Set([raw.accession, raw.abId].filter(Boolean).map((n) => `AB_${n}`))] };
+    if (same(item)) seen.set(item.rrids.join(), item);
+  }
+  const items = [...seen.values()].slice(0, 60);
+  let similar = [];
+  if (kind === "clone" && !items.length && target) {
+    const near = await postFilter(filterBody(targetNames(spellGreek(target), null), 1, "")).catch(() => ({ items: [] }));
+    const close = near.items.map((x) => slim(x).clone).filter((c) => c && oneEdit(key(c), want));
+    similar = [...new Map(close.reverse().map((c) => [key(c), c])).values()].slice(0, 3);
+  }
+  return { kind, q, items, similar };
+}
+
+// True when a and b differ by one inserted, deleted or changed character.
+function oneEdit(a, b) {
+  if (a === b || Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  const [x, y] = [a.slice(i), b.slice(i)];
+  return x.slice(1) === y.slice(1) || x === y.slice(1) || x.slice(1) === y;
 }
 
 async function antibodyQuery(url) {
